@@ -56,10 +56,20 @@ button.kanban-plugin__board-header-button {
   background: transparent;
   box-shadow: none;
   color: var(--text-muted);
-  padding: var(--size-2-2);
+  padding: var(--size-4-2);
+  min-inline-size: 40px;
+  min-block-size: 40px;
   height: auto;
+  .kanban-plugin__icon { --icon-size: 24px; display: flex; }
   &[aria-pressed='true'] { color: var(--interactive-accent); }
   &:hover { background: var(--background-modifier-hover); }
+}
+
+@media (pointer: coarse) {
+  button.kanban-plugin__board-header-button {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
 }
 
 .kanban-plugin__archive-column {
