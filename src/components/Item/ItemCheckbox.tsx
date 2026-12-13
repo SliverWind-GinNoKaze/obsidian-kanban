@@ -1,14 +1,18 @@
 import update from 'immutability-helper';
-import { memo, useCallback, useEffect, useState } from 'preact/compat';
+import { memo, useCallback, useContext, useEffect, useRef, useState } from 'preact/compat';
 import { StateManager } from 'src/StateManager';
 import { Path } from 'src/dnd/types';
 import { getCheckboxCycleStatus, showCheckboxStyleMenu } from 'src/helpers/checkboxStyleMenu';
+import { getNextTaskState, getTaskState } from 'src/helpers/taskStates';
+import { t } from 'src/lang/helpers';
 import { getTaskStatusDone, toggleTask } from 'src/parsers/helpers/inlineMetadata';
 
 import { BoardModifiers } from '../../helpers/boardModifiers';
 import { Icon } from '../Icon/Icon';
+import { KanbanContext } from '../context';
 import { c } from '../helpers';
 import { Item } from '../types';
+import { CheckboxPanel } from './CheckboxPanel';
 
 interface ItemCheckboxProps {
   path: Path;
@@ -25,6 +29,21 @@ export const ItemCheckbox = memo(function ItemCheckbox({
   stateManager,
   boardModifiers,
 }: ItemCheckboxProps) {
+  const { view } = useContext(KanbanContext);
+  const controller = stateManager.useSetting('checkbox-controller');
+  const inputRef = useRef<HTMLInputElement>(null);
+  const longPressRef = useRef<number>();
+  const suppressClickRef = useRef(false);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const closePanel = useCallback(() => setPanelOpen(false), []);
+  const builtin = controller !== 'external';
+  useEffect(() => {
+    setPanelOpen(false);
+  }, [controller]);
+  useEffect(() => {
+    const win = inputRef.current?.win ?? activeWindow;
+    return () => win.clearTimeout(longPressRef.current);
+  }, []);
   const shouldShowCheckbox = stateManager.useSetting('show-checkboxes');
 
   const [isCtrlHoveringCheckbox, setIsCtrlHoveringCheckbox] = useState(false);
@@ -41,6 +60,10 @@ export const ItemCheckbox = memo(function ItemCheckbox({
   );
 
   const onCheckboxChange = useCallback(() => {
+    if (builtin) {
+      setCheckChar(getNextTaskState(item.data.checkChar));
+      return;
+    }
     const cycleStatus = getCheckboxCycleStatus(stateManager.app, item.data.checkChar);
     if (cycleStatus !== undefined) {
       setCheckChar(cycleStatus);
@@ -71,7 +94,7 @@ export const ItemCheckbox = memo(function ItemCheckbox({
         })
       );
     }
-  }, [item, stateManager, boardModifiers, setCheckChar, ...path]);
+  }, [builtin, item, stateManager, boardModifiers, setCheckChar, ...path]);
 
   useEffect(() => {
     if (isHoveringCheckbox) {
@@ -100,8 +123,14 @@ export const ItemCheckbox = memo(function ItemCheckbox({
   return (
     <div
       onContextMenuCapture={(event) => {
-        if (!event.targetNode.instanceOf(HTMLInputElement)) return;
-        showCheckboxStyleMenu(stateManager.app, event, item.data.checkChar, setCheckChar);
+        if (event.target !== inputRef.current) return;
+        if (builtin) {
+          event.preventDefault();
+          event.stopPropagation();
+          setPanelOpen(true);
+        } else {
+          showCheckboxStyleMenu(stateManager.app, event, item.data.checkChar, setCheckChar, view);
+        }
       }}
       onMouseEnter={(e) => {
         setIsHoveringCheckbox(true);
@@ -120,13 +149,65 @@ export const ItemCheckbox = memo(function ItemCheckbox({
       className={c('item-prefix-button-wrapper')}
     >
       {shouldShowCheckbox && !isCtrlHoveringCheckbox && (
-        <input
-          onChange={onCheckboxChange}
-          type="checkbox"
-          className="task-list-item-checkbox"
-          checked={item.data.checked}
-          data-task={item.data.checkChar}
-        />
+        <span className={c('checkbox-control')}>
+          <input
+            ref={inputRef}
+            aria-label={builtin ? t(getTaskState(item.data.checkChar).label) : t('Card status')}
+            onChange={(event) => {
+              event.stopPropagation();
+              onCheckboxChange();
+            }}
+            onClick={(event) => {
+              if (builtin) event.stopPropagation();
+              if (suppressClickRef.current) {
+                event.preventDefault();
+                suppressClickRef.current = false;
+              }
+            }}
+            onKeyDown={(event) => {
+              if (
+                builtin &&
+                (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10'))
+              ) {
+                event.preventDefault();
+                event.stopPropagation();
+                setPanelOpen(true);
+              }
+            }}
+            onPointerDown={(event) => {
+              if (!builtin || event.button !== 0) return;
+              event.stopPropagation();
+              suppressClickRef.current = false;
+              longPressRef.current = inputRef.current.win.setTimeout(() => {
+                suppressClickRef.current = true;
+                setPanelOpen(true);
+              }, 450);
+            }}
+            onPointerUp={() => inputRef.current?.win.clearTimeout(longPressRef.current)}
+            onPointerCancel={() => inputRef.current?.win.clearTimeout(longPressRef.current)}
+            onPointerLeave={() => inputRef.current?.win.clearTimeout(longPressRef.current)}
+            type="checkbox"
+            className={builtin ? c('checkbox-input') : 'task-list-item-checkbox'}
+            checked={item.data.checked}
+            data-task={builtin ? undefined : item.data.checkChar}
+          />
+          {builtin && (
+            <span
+              aria-hidden="true"
+              className={c(`checkbox-state-${getTaskState(item.data.checkChar).group}`)}
+            >
+              <Icon name={`lucide-${getTaskState(item.data.checkChar).icon}`} />
+            </span>
+          )}
+          {builtin && panelOpen && inputRef.current && (
+            <CheckboxPanel
+              anchor={inputRef.current}
+              current={item.data.checkChar}
+              onSelect={setCheckChar}
+              onClose={closePanel}
+            />
+          )}
+        </span>
       )}
       {(isCtrlHoveringCheckbox || (!shouldShowCheckbox && shouldMarkItemsComplete)) && (
         <a

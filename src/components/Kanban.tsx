@@ -15,6 +15,7 @@ import { DndScope } from '../dnd/components/Scope';
 import { getBoardModifiers } from '../helpers/boardModifiers';
 import { frontmatterKey } from '../parsers/common';
 import { ArchiveView } from './ArchiveView';
+import { BoardHeader } from './BoardHeader';
 import { Icon } from './Icon/Icon';
 import { Lanes } from './Lane/Lane';
 import { LaneForm } from './Lane/LaneForm';
@@ -232,7 +233,11 @@ export const Kanban = ({ view, stateManager }: KanbanProps) => {
             ])}
             {...html5DragHandlers}
           >
-            {!isArchiveVisible && (isLaneFormVisible || boardData.children.length === 0) && (
+            <BoardHeader
+              archiveVisible={isArchiveVisible}
+              archiveCount={boardData.data.archive.length}
+            />
+            {(isLaneFormVisible || boardData.children.length === 0) && (
               <LaneForm onNewLane={onNewLane} closeLaneForm={closeLaneForm} />
             )}
             {isSearching && (
@@ -270,11 +275,11 @@ export const Kanban = ({ view, stateManager }: KanbanProps) => {
                 </button>
               </div>
             )}
-            {isArchiveVisible ? (
+            {isArchiveVisible && boardView === 'table' ? (
               <ArchiveView items={boardData.data.archive} query={searchValue.query} />
             ) : boardView === 'table' ? (
               <TableView boardData={boardData} stateManager={stateManager} />
-            ) : searchValue.query && searchValue.items.size === 0 ? (
+            ) : searchValue.query && searchValue.items.size === 0 && !isArchiveVisible ? (
               <p className={c('empty-state')} role="status">
                 {t('No matching cards')}
               </p>
@@ -300,6 +305,14 @@ export const Kanban = ({ view, stateManager }: KanbanProps) => {
                       index={boardData.children.length}
                     />
                   </Sortable>
+                  {isArchiveVisible && (
+                    <div className={c('archive-column')}>
+                      <div className={c('archive-divider')} aria-hidden="true">
+                        <span>{t('Archived')}</span>
+                      </div>
+                      <ArchiveView items={boardData.data.archive} query={searchValue.query} />
+                    </div>
+                  )}
                 </div>
               </ScrollContainer>
             )}

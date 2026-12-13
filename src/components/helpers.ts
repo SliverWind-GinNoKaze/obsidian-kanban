@@ -5,12 +5,7 @@ import { StateUpdater, useMemo } from 'preact/hooks';
 import { StateManager } from 'src/StateManager';
 import { Path } from 'src/dnd/types';
 import { getEntityFromPath } from 'src/dnd/util/data';
-import {
-  InlineField,
-  getTaskStatusDone,
-  getTaskStatusPreDone,
-  toggleTask,
-} from 'src/parsers/helpers/inlineMetadata';
+import { InlineField, getTaskStatusPreDone, toggleTask } from 'src/parsers/helpers/inlineMetadata';
 
 import { SearchContextProps } from './context';
 import { Board, DataKey, DateColor, Item, Lane, PageData, TagColor } from './types';
@@ -51,16 +46,17 @@ export function maybeCompleteForMove(
   // If neither the old or new lane set it complete, leave it alone
   if (!oldShouldComplete && !newShouldComplete) return { next: item };
 
-  const isComplete = item.data.checked && item.data.checkChar === getTaskStatusDone();
+  const isComplete = sourceStateManager.isTaskComplete(item);
 
   // If it already matches the new lane, leave it alone
   if (newShouldComplete === isComplete) return { next: item };
 
-  if (newShouldComplete) {
+  const external = destinationStateManager.getSetting('checkbox-controller') === 'external';
+  if (external && newShouldComplete) {
     item = update(item, { data: { checkChar: { $set: getTaskStatusPreDone() } } });
   }
 
-  const updates = toggleTask(item, destinationStateManager.file);
+  const updates = external ? toggleTask(item, destinationStateManager.file) : null;
 
   if (updates) {
     const [itemStrings, checkChars, thisIndex] = updates;
@@ -86,7 +82,7 @@ export function maybeCompleteForMove(
           $set: newShouldComplete,
         },
         checkChar: {
-          $set: newShouldComplete ? getTaskStatusDone() : ' ',
+          $set: newShouldComplete ? destinationStateManager.getDoneSymbol() : ' ',
         },
       },
     }),

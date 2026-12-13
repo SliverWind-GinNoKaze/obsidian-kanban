@@ -1,12 +1,14 @@
 import update from 'immutability-helper';
 import { Menu, Platform, TFile, TFolder } from 'obsidian';
-import { Dispatch, StateUpdater, useCallback } from 'preact/hooks';
+import { Dispatch, StateUpdater, useCallback, useContext } from 'preact/hooks';
 import { StateManager } from 'src/StateManager';
 import { Path } from 'src/dnd/types';
 import { moveEntity } from 'src/dnd/util/data';
+import { toggleViewMenu } from 'src/helpers/viewMenu';
 import { t } from 'src/lang/helpers';
 
 import { BoardModifiers } from '../../helpers/boardModifiers';
+import { KanbanContext } from '../context';
 import { applyTemplate, escapeRegExpStr, generateInstanceId } from '../helpers';
 import { EditState, Item } from '../types';
 import {
@@ -38,6 +40,7 @@ export function useItemMenu({
   boardModifiers,
   stateManager,
 }: UseItemMenuParams) {
+  const { view } = useContext(KanbanContext);
   return useCallback(
     (e: MouseEvent) => {
       const coordinates = { x: e.clientX, y: e.clientY };
@@ -297,8 +300,8 @@ export function useItemMenu({
         });
       }
 
-      menu.showAtPosition(coordinates);
+      toggleViewMenu(view, e, () => menu);
     },
-    [setEditState, item, path, boardModifiers, stateManager]
+    [view, setEditState, item, path, boardModifiers, stateManager]
   );
 }

@@ -147,7 +147,12 @@ export const DraggableItem = memo(function DraggableItem(props: DraggableItemPro
   const bindHandle = useDragHandle(measureRef, measureRef);
 
   const isMatch = search?.query ? innerProps.item.data.titleSearch.includes(search.query) : false;
-  const classModifiers: string[] = getItemClassModifiers(innerProps.item);
+  const { stateManager } = useContext(KanbanContext);
+  stateManager.useSetting('checkbox-controller');
+  const classModifiers: string[] = getItemClassModifiers(
+    innerProps.item,
+    stateManager.isTaskComplete(innerProps.item)
+  );
 
   return (
     <div

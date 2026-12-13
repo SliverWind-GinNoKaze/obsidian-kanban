@@ -8,13 +8,15 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
 } from 'preact/hooks';
 import { StateManager } from 'src/StateManager';
 import { useNestedEntityPath } from 'src/dnd/components/Droppable';
 import { Path } from 'src/dnd/types';
 import { getCheckboxCycleStatus, showCheckboxStyleMenu } from 'src/helpers/checkboxStyleMenu';
 import { applyCheckboxIndexes } from 'src/helpers/renderMarkdown';
-import { getTaskStatusDone, toggleTaskString } from 'src/parsers/helpers/inlineMetadata';
+import { getNextTaskState } from 'src/helpers/taskStates';
+import { toggleTaskString } from 'src/parsers/helpers/inlineMetadata';
 
 import { MarkdownEditor, allowNewLine } from '../Editor/MarkdownEditor';
 import {
@@ -24,6 +26,7 @@ import {
 import { KanbanContext, SearchContext } from '../context';
 import { c, useGetDateColorFn, useGetTagColorFn } from '../helpers';
 import { EditState, EditingState, Item, isEditing } from '../types';
+import { CheckboxPanel } from './CheckboxPanel';
 import { DateAndTime, RelativeDate } from './DateAndTime';
 import { InlineMetadata } from './InlineMetadata';
 import {
@@ -107,12 +110,17 @@ function checkCheckbox(
 
     if (match) {
       if (count === checkboxIndex) {
-        const nextSymbol = symbol ?? getCheckboxCycleStatus(stateManager.app, match[3]);
+        const external = stateManager.getSetting('checkbox-controller') === 'external';
+        const nextSymbol =
+          symbol ??
+          (external
+            ? getCheckboxCycleStatus(stateManager.app, match[3])
+            : getNextTaskState(match[3]));
         const updates = nextSymbol === undefined ? toggleTaskString(line, stateManager.file) : null;
         if (updates) {
           results.push(updates);
         } else {
-          const check = nextSymbol ?? (match[3] === ' ' ? getTaskStatusDone() : ' ');
+          const check = nextSymbol ?? (match[3] === ' ' ? stateManager.getDoneSymbol() : ' ');
           const m1 = match[1] ?? '';
           const m2 = match[2] ?? '';
           const m4 = match[4] ?? '';
@@ -196,7 +204,15 @@ export const ItemContent = memo(function ItemContent({
   showMetadata = true,
   isStatic,
 }: ItemContentProps) {
-  const { stateManager, filePath, boardModifiers } = useContext(KanbanContext);
+  const { view, stateManager, filePath, boardModifiers } = useContext(KanbanContext);
+  const controller = stateManager.useSetting('checkbox-controller');
+  const [checkboxPanel, setCheckboxPanel] = useState<{
+    anchor: HTMLElement;
+    index: number;
+    current: string;
+  } | null>(null);
+  const closeCheckboxPanel = useCallback(() => setCheckboxPanel(null), []);
+  useEffect(closeCheckboxPanel, [controller]);
   const getDateColor = useGetDateColorFn(stateManager);
   const titleRef = useRef<string | null>(null);
 
@@ -277,12 +293,24 @@ export const ItemContent = memo(function ItemContent({
       const index = Number.parseInt(target.dataset.checkboxIndex, 10);
       if (!Number.isInteger(index)) return;
       const current = target.closest('li.task-list-item')?.getAttribute('data-task') || ' ';
-      showCheckboxStyleMenu(stateManager.app, event, current, (symbol) => {
-        const content = checkCheckbox(stateManager, item.data.titleRaw, index, symbol);
-        boardModifiers.updateItem(path, stateManager.updateItemContent(item, content));
-      });
+      if (controller !== 'external') {
+        event.preventDefault();
+        event.stopPropagation();
+        setCheckboxPanel({ anchor: target, index, current });
+        return;
+      }
+      showCheckboxStyleMenu(
+        stateManager.app,
+        event,
+        current,
+        (symbol) => {
+          const content = checkCheckbox(stateManager, item.data.titleRaw, index, symbol);
+          boardModifiers.updateItem(path, stateManager.updateItemContent(item, content));
+        },
+        view
+      );
     },
-    [path, boardModifiers, stateManager, item]
+    [view, controller, path, boardModifiers, stateManager, item]
   );
 
   if (!isStatic && isEditing(editState)) {
@@ -307,6 +335,22 @@ export const ItemContent = memo(function ItemContent({
 
   return (
     <div onClick={onWrapperClick} className={c('item-title')}>
+      {checkboxPanel && controller !== 'external' && (
+        <CheckboxPanel
+          anchor={checkboxPanel.anchor}
+          current={checkboxPanel.current}
+          onClose={closeCheckboxPanel}
+          onSelect={(symbol) => {
+            const content = checkCheckbox(
+              stateManager,
+              item.data.titleRaw,
+              checkboxPanel.index,
+              symbol
+            );
+            boardModifiers.updateItem(path, stateManager.updateItemContent(item, content));
+          }}
+        />
+      )}
       {isStatic ? (
         <MarkdownClonedPreviewRenderer
           entityId={item.id}

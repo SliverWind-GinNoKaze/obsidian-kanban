@@ -3,7 +3,6 @@ import { Platform, TFile, TFolder, htmlToMarkdown, moment, parseLinktext, setIco
 import { StateManager } from 'src/StateManager';
 import { Path } from 'src/dnd/types';
 import { buildLinkToDailyNote } from 'src/helpers';
-import { getTaskStatusDone } from 'src/parsers/helpers/inlineMetadata';
 
 import { BoardModifiers } from '../../helpers/boardModifiers';
 import { getDefaultLocale } from '../Editor/datePickerLocale';
@@ -273,7 +272,7 @@ export function constructMenuTimePickerOnChange({
   };
 }
 
-export function getItemClassModifiers(item: Item) {
+export function getItemClassModifiers(item: Item, isComplete: boolean) {
   const date = item.data.metadata.date;
   const classModifiers: string[] = [];
 
@@ -291,7 +290,7 @@ export function getItemClassModifiers(item: Item) {
     }
   }
 
-  if (item.data.checked && item.data.checkChar === getTaskStatusDone()) {
+  if (isComplete) {
     classModifiers.push('is-complete');
   }
 

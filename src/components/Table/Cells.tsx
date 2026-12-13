@@ -4,6 +4,7 @@ import { JSX, memo, useCallback, useContext, useState } from 'preact/compat';
 import isEqual from 'react-fast-compare';
 import { ExplicitPathContext } from 'src/dnd/components/context';
 import { moveEntity } from 'src/dnd/util/data';
+import { toggleViewMenu } from 'src/helpers/viewMenu';
 
 import { Icon } from '../Icon/Icon';
 import { DateAndTime, RelativeDate } from '../Item/DateAndTime';
@@ -121,7 +122,7 @@ export const ItemCell = memo(
 );
 
 export const LaneCell = memo(function LaneCell({ lane, path }: { lane: Lane; path: number[] }) {
-  const { stateManager } = useContext(KanbanContext);
+  const { view, stateManager } = useContext(KanbanContext);
   const search = useContext(SearchContext);
   return (
     <div className={c('cell-flex-wrapper')}>
@@ -147,7 +148,7 @@ export const LaneCell = memo(function LaneCell({ lane, path }: { lane: Lane; pat
             );
           }
 
-          menu.showAtMouseEvent(e);
+          toggleViewMenu(view, e, () => menu);
         }}
         className={classcat(['clickable-icon', c('icon-wrapper'), c('lane-menu')])}
       >

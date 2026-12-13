@@ -1,6 +1,41 @@
 // English
 
 const en = {
+  Archived: 'Archived',
+  'Show lane progress': 'Show lane progress',
+  'Show Task Genius status segments below each list header.':
+    'Show Task Genius status segments below each list header.',
+  Completed: 'Completed',
+  'In progress': 'In progress',
+  Abandoned: 'Abandoned',
+  Planned: 'Planned',
+  'Not started': 'Not started',
+  'To do': 'To do',
+  Rescheduled: 'Rescheduled',
+  Question: 'Question',
+  Important: 'Important',
+  Star: 'Star',
+  Quote: 'Quote',
+  Location: 'Location',
+  Bookmark: 'Bookmark',
+  Information: 'Information',
+  Savings: 'Savings',
+  Idea: 'Idea',
+  Pros: 'Pros',
+  Cons: 'Cons',
+  Fire: 'Fire',
+  Key: 'Key',
+  Win: 'Win',
+  Up: 'Up',
+  Down: 'Down',
+  Postponed: 'Postponed',
+  Blocked: 'Blocked',
+  'Card status': 'Card status',
+  'Checkbox controller': 'Checkbox controller',
+  'Built-in status grid and external checkbox plugins are mutually exclusive.':
+    'Built-in status grid and external checkbox plugins are mutually exclusive.',
+  'Built-in status grid': 'Built-in status grid',
+  'External plugins': 'External plugins',
   // 保留旧键以兼容尚未更新的语言包。 / Retain the legacy key for existing locale catalogs.
   "Archived cards can be viewed in markdown mode. This setting will begin removing old cards once the limit is reached. Setting this value to -1 will allow a board's archive to grow infinitely.":
     "Archived cards can be viewed in markdown mode. This setting will begin removing old cards once the limit is reached. Setting this value to -1 will allow a board's archive to grow infinitely.",

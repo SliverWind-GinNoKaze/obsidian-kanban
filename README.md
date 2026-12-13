@@ -1,6 +1,8 @@
 # Obsidian Kanban Plugin
 
-## Maintained fork: 2.0.54
+## Maintained fork: 2.0.55
+
+Version 2.0.55 moves Kanban actions into a dedicated toolbar with the board icon and extension-free file name. It adds status segments beneath each list header, an optional rightmost archive column, and a built-in 6-column checkbox status grid shared by parent cards and nested tasks. Built-in control is the default; the external-plugin mode is mutually exclusive. List, card, view and checkbox menus now toggle and replace each other instead of stacking. See [the UI regression record](docs/Development/2026-12-13-kanban-ui.md).
 
 Version 2.0.54 adds a dedicated **View archive** header button in Kanban. Eligible Markdown notes expose both **Open as kanban board** and **View archive** in the native `.view-actions` header container. Their context-menu entries use the `view-actions` section. Namespaced local SVG icons replace the unavailable built-in board icon for the ribbon, view tabs, and menu entries. Header actions track live property edits and are removed when the note is no longer eligible.
 
@@ -8,7 +10,7 @@ Version 2.0.53 adds an **Open as kanban board** command/menu for notes with `kan
 
 This fork preserves the original plugin ID (`obsidian-kanban`) and credits mgmeyers and the upstream contributors. It fixes nested checkbox targeting when another Markdown processor, such as Task Genius, inserts replacement controls, and fixes blank boards during fast loading or reopening the current file.
 
-When **Checkbox Style Menu** is enabled, right-click a card checkbox or a nested task checkbox to choose from that plugin's enabled states. Kanban presents those choices through Obsidian's native menu and saves through its own board state; the editor plugin's private CodeMirror menu is not invoked. Its configured click cycle is also respected when enabled. **Multistate Checkboxes** continues to supply the visuals through the original `data-task` attributes. Both integrations are optional. Selecting a state changes its checkbox marker, matching the style menu's behavior; ordinary completion toggles still use the Tasks API when available.
+In **External plugins** checkbox-control mode, when **Checkbox Style Menu** is enabled, right-click a card checkbox or a nested task checkbox to choose from that plugin's enabled states. Kanban presents those choices through Obsidian's native menu and saves through its own board state; the editor plugin's private CodeMirror menu is not invoked. Its configured click cycle is also respected when enabled. **Multistate Checkboxes** continues to supply the visuals through the original `data-task` attributes. Both integrations are optional. Selecting a state changes its checkbox marker, matching the style menu's behavior; ordinary completion toggles still use the Tasks API when available.
 
 To build, run `yarn install --frozen-lockfile`, `yarn typecheck`, and `yarn build`. To install manually, disable Kanban, back up its plugin directory, and copy `main.js`, `manifest.json`, and `styles.css` into the existing `<vault-config>/plugins/obsidian-kanban/` directory, retaining `data.json`. Enable Kanban again. See [the regression checklist](docs/checkbox-regression.md) for validation and limitations.
 

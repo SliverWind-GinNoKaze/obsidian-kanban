@@ -6,6 +6,7 @@ import { KanbanView } from './KanbanView';
 import { KanbanSettings, SettingRetrievers } from './Settings';
 import { getDefaultDateFormat, getDefaultTimeFormat } from './components/helpers';
 import { Board, BoardTemplate, Item } from './components/types';
+import { getTaskState } from './helpers/taskStates';
 import { ListFormat } from './parsers/List';
 import { BaseFormat, frontmatterKey, shouldRefreshBoard } from './parsers/common';
 import { getTaskStatusDone } from './parsers/helpers/inlineMetadata';
@@ -127,7 +128,6 @@ export class StateManager {
         this.settingsNotifiers.forEach((notifiers) => {
           notifiers.forEach((fn) => fn());
         });
-        this.viewSet.forEach((view) => view.initHeaderButtons());
       } catch (e) {
         console.error(e);
         this.setError(e);
@@ -157,7 +157,6 @@ export class StateManager {
       }
 
       this.viewSet.forEach((view) => {
-        view.initHeaderButtons();
         view.validatePreviewCache(newState);
       });
 
@@ -252,6 +251,9 @@ export class StateManager {
       'show-view-as-markdown':
         this.getSettingRaw('show-view-as-markdown', suppliedSettings) ?? true,
       'show-board-settings': this.getSettingRaw('show-board-settings', suppliedSettings) ?? true,
+      'checkbox-controller':
+        this.getSettingRaw('checkbox-controller', suppliedSettings) ?? 'builtin',
+      'show-lane-progress': this.getSettingRaw('show-lane-progress', suppliedSettings) ?? true,
       'show-search': this.getSettingRaw('show-search', suppliedSettings) ?? true,
       'full-list-lane-width': this.getSettingRaw('full-list-lane-width', suppliedSettings) ?? true,
       'show-set-view': this.getSettingRaw('show-set-view', suppliedSettings) ?? true,
@@ -363,6 +365,16 @@ export class StateManager {
     }
   }
 
+  getDoneSymbol() {
+    return this.getSetting('checkbox-controller') === 'external' ? getTaskStatusDone() : 'x';
+  }
+
+  isTaskComplete(item: Item) {
+    return this.getSetting('checkbox-controller') === 'external'
+      ? item.data.checked && item.data.checkChar === this.getDoneSymbol()
+      : getTaskState(item.data.checkChar).group === 'completed';
+  }
+
   async archiveCompletedCards() {
     const board = this.state;
 
@@ -390,7 +402,7 @@ export class StateManager {
       return update(lane, {
         children: {
           $set: lane.children.filter((item) => {
-            const isComplete = item.data.checked && item.data.checkChar === getTaskStatusDone();
+            const isComplete = this.isTaskComplete(item);
             if (lane.data.shouldMarkItemsComplete || isComplete) {
               archived.push(item);
             }

@@ -21,11 +21,7 @@ import {
 import { getBoardModifiers } from './helpers/boardModifiers';
 import KanbanPlugin from './main';
 import { frontmatterKey } from './parsers/common';
-import {
-  getTaskStatusDone,
-  getTaskStatusPreDone,
-  toggleTask,
-} from './parsers/helpers/inlineMetadata';
+import { getTaskStatusPreDone, toggleTask } from './parsers/helpers/inlineMetadata';
 
 export function createApp(win: Window, plugin: KanbanPlugin) {
   return <DragDropApp win={win} plugin={plugin} />;
@@ -56,7 +52,7 @@ export function DragDropApp({ win, plugin }: { win: Window; plugin: KanbanPlugin
             let item = stateManager.getNewItem(title, ' ');
             const isComplete = !!destinationParent?.data?.shouldMarkItemsComplete;
 
-            if (isComplete) {
+            if (isComplete && stateManager.getSetting('checkbox-controller') === 'external') {
               item = update(item, { data: { checkChar: { $set: getTaskStatusPreDone() } } });
               const updates = toggleTask(item, stateManager.file);
               if (updates) {
@@ -74,7 +70,7 @@ export function DragDropApp({ win, plugin }: { win: Window; plugin: KanbanPlugin
                 },
                 checkChar: {
                   $set: destinationParent?.data?.shouldMarkItemsComplete
-                    ? getTaskStatusDone()
+                    ? stateManager.getDoneSymbol()
                     : ' ',
                 },
               },

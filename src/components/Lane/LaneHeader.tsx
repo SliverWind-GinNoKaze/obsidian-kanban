@@ -3,6 +3,7 @@ import { Menu } from 'obsidian';
 import { memo } from 'preact/compat';
 import { Dispatch, StateUpdater, useCallback, useContext, useEffect, useState } from 'preact/hooks';
 import { useNestedEntityPath } from 'src/dnd/components/Droppable';
+import { toggleViewMenu } from 'src/helpers/viewMenu';
 import { t } from 'src/lang/helpers';
 import { parseLaneTitle } from 'src/parsers/helpers/parser';
 
@@ -13,6 +14,7 @@ import { KanbanContext } from '../context';
 import { c } from '../helpers';
 import { EditState, EditingState, Lane, isEditing } from '../types';
 import { ConfirmAction, useSettingsMenu } from './LaneMenu';
+import { LaneProgress } from './LaneProgress';
 import { LaneSettings } from './LaneSettings';
 import { LaneLimitCounter, LaneTitle } from './LaneTitle';
 
@@ -26,7 +28,7 @@ interface LaneHeaderProps {
 }
 
 interface LaneButtonProps {
-  settingsMenu: Menu;
+  settingsMenu: () => Menu;
   editState: EditState;
   setEditState: Dispatch<StateUpdater<EditState>>;
   setIsItemInputVisible?: Dispatch<StateUpdater<EditState>>;
@@ -38,7 +40,7 @@ function LaneButtons({
   setEditState,
   setIsItemInputVisible,
 }: LaneButtonProps) {
-  const { stateManager } = useContext(KanbanContext);
+  const { view, stateManager } = useContext(KanbanContext);
   return (
     <div className={c('lane-settings-button-wrapper')}>
       {isEditing(editState) ? (
@@ -62,14 +64,14 @@ function LaneButtons({
                 }
               }}
             >
-              <Icon name="lucide-plus-circle" />
+              <Icon name="lucide-plus" />
             </a>
           )}
           <a
             aria-label={t('More options')}
             className={`${c('lane-settings-button')} clickable-icon`}
             onClick={(e) => {
-              settingsMenu.showAtMouseEvent(e);
+              toggleViewMenu(view, e, settingsMenu);
             }}
           >
             <Icon name="lucide-more-vertical" />
@@ -163,6 +165,7 @@ export const LaneHeader = memo(function LaneHeader({
           setIsItemInputVisible={setIsItemInputVisible}
           settingsMenu={settingsMenu}
         />
+        {!isCollapsed && <LaneProgress lane={lane} />}
       </div>
 
       <LaneSettings editState={editState} lane={lane} lanePath={lanePath} />

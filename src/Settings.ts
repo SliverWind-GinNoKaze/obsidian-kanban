@@ -80,6 +80,8 @@ export interface KanbanSettings {
   'show-archive-all'?: boolean;
   'show-board-settings'?: boolean;
   'show-checkboxes'?: boolean;
+  'show-lane-progress'?: boolean;
+  'checkbox-controller'?: 'builtin' | 'external';
   'show-relative-date'?: boolean;
   'show-search'?: boolean;
   'show-set-view'?: boolean;
@@ -128,6 +130,8 @@ export const settingKeyLookup: Set<keyof KanbanSettings> = new Set([
   'show-archive-all',
   'show-board-settings',
   'show-checkboxes',
+  'show-lane-progress',
+  'checkbox-controller',
   'show-relative-date',
   'show-search',
   'show-set-view',
@@ -1283,6 +1287,45 @@ export class SettingsManager {
         }
       });
     });
+
+    new Setting(contentEl)
+      .setName(t('Checkbox controller'))
+      .setDesc(t('Built-in status grid and external checkbox plugins are mutually exclusive.'))
+      .addDropdown((dropdown) => {
+        const [value, globalValue] = this.getSetting('checkbox-controller', local);
+        dropdown
+          .addOption('builtin', t('Built-in status grid'))
+          .addOption('external', t('External plugins'))
+          .setValue((value ?? globalValue ?? 'builtin') as string)
+          .onChange((value) => {
+            this.applySettingsUpdate({
+              'checkbox-controller': { $set: value === 'external' ? 'external' : 'builtin' },
+            });
+          });
+      });
+
+    let progressToggle: ToggleComponent;
+    new Setting(contentEl)
+      .setName(t('Show lane progress'))
+      .setDesc(t('Show Task Genius status segments below each list header.'))
+      .addToggle((toggle) => {
+        progressToggle = toggle;
+        const [value, globalValue] = this.getSetting('show-lane-progress', local);
+        toggle.setValue((value ?? globalValue ?? true) as boolean);
+        toggle.onChange((newValue) => {
+          this.applySettingsUpdate({ 'show-lane-progress': { $set: newValue } });
+        });
+      })
+      .addExtraButton((button) => {
+        button
+          .setIcon('lucide-rotate-ccw')
+          .setTooltip(t('Reset to default'))
+          .onClick(() => {
+            this.applySettingsUpdate({ $unset: ['show-lane-progress'] });
+            const [, globalValue] = this.getSetting('show-lane-progress', local);
+            progressToggle.setValue((globalValue ?? true) as boolean);
+          });
+      });
 
     contentEl.createEl('h4', { text: t('Board Header Buttons') });
 

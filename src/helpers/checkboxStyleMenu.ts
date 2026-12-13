@@ -1,4 +1,7 @@
 import { App, Menu } from 'obsidian';
+import type { KanbanView } from 'src/KanbanView';
+
+import { toggleViewMenu } from './viewMenu';
 
 interface CheckboxStyle {
   symbol: string;
@@ -46,7 +49,8 @@ export function showCheckboxStyleMenu(
   app: App,
   event: MouseEvent,
   current: string,
-  onSelect: (symbol: string) => void
+  onSelect: (symbol: string) => void,
+  view: KanbanView
 ): boolean {
   const provider = getProvider(app);
   if (!provider) return false;
@@ -71,11 +75,6 @@ export function showCheckboxStyleMenu(
         .onClick(() => onSelect(symbol))
     );
   });
-  if (event.clientX === 0 && event.clientY === 0 && event.targetNode.instanceOf(HTMLElement)) {
-    const rect = event.targetNode.getBoundingClientRect();
-    menu.showAtPosition({ x: rect.left, y: rect.bottom });
-  } else {
-    menu.showAtMouseEvent(event);
-  }
+  toggleViewMenu(view, event, () => menu);
   return true;
 }

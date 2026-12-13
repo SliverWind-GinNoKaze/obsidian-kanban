@@ -1,6 +1,6 @@
 import update from 'immutability-helper';
 import { Menu, Platform } from 'obsidian';
-import { Dispatch, StateUpdater, useContext, useEffect, useMemo, useState } from 'preact/hooks';
+import { Dispatch, StateUpdater, useCallback, useContext, useEffect, useState } from 'preact/hooks';
 import { Path } from 'src/dnd/types';
 import { defaultSort } from 'src/helpers/util';
 import { t } from 'src/lang/helpers';
@@ -70,7 +70,7 @@ export function useSettingsMenu({ setEditState, path, lane }: UseSettingsMenuPar
   const { stateManager, boardModifiers } = useContext(KanbanContext);
   const [confirmAction, setConfirmAction] = useState<LaneAction>(null);
 
-  const settingsMenu = useMemo(() => {
+  const settingsMenu = useCallback(() => {
     const metadataSortOptions = new Set<string>();
     let canSortDate = false;
     let canSortTags = false;

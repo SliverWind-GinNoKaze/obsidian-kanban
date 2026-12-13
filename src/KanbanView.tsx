@@ -10,18 +10,17 @@ import {
   TextFileView,
   ViewStateResult,
   WorkspaceLeaf,
-  debounce,
 } from 'obsidian';
 
 import { KanbanFormat, KanbanSettings, KanbanViewSettings, SettingsModal } from './Settings';
 import { Kanban } from './components/Kanban';
 import { BasicMarkdownRenderer } from './components/MarkdownRenderer/MarkdownRenderer';
-import { c } from './components/helpers';
 import { Board } from './components/types';
 import { getParentWindow } from './dnd/util/getWindow';
 import { gotoNextDailyNote, gotoPrevDailyNote, hasFrontmatterKeyRaw } from './helpers';
 import { bindMarkdownEvents } from './helpers/renderMarkdown';
 import { PromiseQueue } from './helpers/util';
+import { hideViewMenu } from './helpers/viewMenu';
 import { archiveViewIcon, kanbanIcon } from './icons';
 import { t } from './lang/helpers';
 import KanbanPlugin from './main';
@@ -34,7 +33,6 @@ export class KanbanView extends TextFileView implements HoverParent {
   plugin: KanbanPlugin;
   hoverPopover: HoverPopover | null;
   emitter: EventEmitter;
-  actionButtons: Record<string, HTMLElement> = {};
 
   previewCache: Map<string, BasicMarkdownRenderer>;
   previewQueue: PromiseQueue;
@@ -97,8 +95,6 @@ export class KanbanView extends TextFileView implements HoverParent {
         this.emitter.once('queueEmpty', res);
       });
     }
-
-    this.initHeaderButtons();
   }
 
   validatePreviewCache(board: Board) {
@@ -120,6 +116,7 @@ export class KanbanView extends TextFileView implements HoverParent {
   }
 
   setView(view: KanbanFormat) {
+    hideViewMenu(this);
     this.setArchiveView(false);
     this.setViewState(frontmatterKey, view);
     const stateManager = this.plugin.stateManagers.get(this.file);
@@ -147,7 +144,6 @@ export class KanbanView extends TextFileView implements HoverParent {
 
   setArchiveView(visible: boolean) {
     this.isArchiveVisible = visible;
-    this.actionButtons['show-archive']?.setAttribute('aria-pressed', String(visible));
     this.emitter.emit('archive-view', visible);
   }
 
@@ -177,7 +173,7 @@ export class KanbanView extends TextFileView implements HoverParent {
           .setIcon(icon)
           .setSection('view-actions')
           .setChecked(
-            !this.isArchiveVisible &&
+            !(this.isArchiveVisible && current === 'table') &&
               (current === format || (format === 'board' && current === 'basic'))
           )
           .onClick(() => this.setView(format))
@@ -252,6 +248,7 @@ export class KanbanView extends TextFileView implements HoverParent {
   }
 
   onunload(): void {
+    hideViewMenu(this);
     super.onunload();
 
     this.previewQueue.clear();
@@ -262,7 +259,6 @@ export class KanbanView extends TextFileView implements HoverParent {
     this.plugin.removeView(this);
     this.emitter.removeAllListeners();
     this.activeEditor = null;
-    this.actionButtons = {};
   }
 
   handleRename(newPath: string, oldPath: string) {
@@ -302,8 +298,6 @@ export class KanbanView extends TextFileView implements HoverParent {
       this.previewQueue.clear();
       this.previewCache.clear();
       this.emitter.emit('queueEmpty');
-      Object.values(this.actionButtons).forEach((b) => b.remove());
-      this.actionButtons = {};
     }
 
     this.plugin.addView(this, data, !clear && this.isPrimary);
@@ -383,6 +377,13 @@ export class KanbanView extends TextFileView implements HoverParent {
     ).open();
   }
 
+  openAsMarkdown() {
+    this.plugin.kanbanFileModes[
+      (this.leaf as WorkspaceLeaf & { id?: string }).id || this.file.path
+    ] = 'markdown';
+    void this.plugin.setMarkdownView(this.leaf);
+  }
+
   onPaneMenu(menu: Menu, source: string, callSuper: boolean = true) {
     if (source !== 'more-options') {
       super.onPaneMenu(menu, source);
@@ -424,122 +425,6 @@ export class KanbanView extends TextFileView implements HoverParent {
       super.onPaneMenu(menu, source);
     }
   }
-
-  initHeaderButtons = debounce(() => this._initHeaderButtons(), 10, true);
-
-  _initHeaderButtons = async () => {
-    if (Platform.isPhone) return;
-    const stateManager = this.plugin.getStateManager(this.file);
-
-    if (!stateManager) return;
-
-    if (!this.actionButtons['show-archive']) {
-      this.actionButtons['show-archive'] = this.addAction(
-        archiveViewIcon,
-        t('View archive'),
-        () => {
-          this.setArchiveView(!this.isArchiveVisible);
-        }
-      );
-    }
-    const archiveButton = this.actionButtons['show-archive'];
-    archiveButton.setAttribute(
-      'aria-label',
-      `${t('View archive')} (${stateManager.state?.data.archive.length ?? 0})`
-    );
-    archiveButton.setAttribute('aria-pressed', String(this.isArchiveVisible));
-
-    if (
-      stateManager.getSetting('show-board-settings') &&
-      !this.actionButtons['show-board-settings']
-    ) {
-      this.actionButtons['show-board-settings'] = this.addAction(
-        'lucide-settings',
-        t('Open board settings'),
-        () => {
-          this.getBoardSettings();
-        }
-      );
-    } else if (
-      !stateManager.getSetting('show-board-settings') &&
-      this.actionButtons['show-board-settings']
-    ) {
-      this.actionButtons['show-board-settings'].remove();
-      delete this.actionButtons['show-board-settings'];
-    }
-
-    if (stateManager.getSetting('show-set-view') && !this.actionButtons['show-set-view']) {
-      this.actionButtons['show-set-view'] = this.addAction(
-        'lucide-view',
-        t('Board view'),
-        (evt) => {
-          this.addViewMenuItems(new Menu()).showAtMouseEvent(evt);
-        }
-      );
-    } else if (!stateManager.getSetting('show-set-view') && this.actionButtons['show-set-view']) {
-      this.actionButtons['show-set-view'].remove();
-      delete this.actionButtons['show-set-view'];
-    }
-
-    if (stateManager.getSetting('show-search') && !this.actionButtons['show-search']) {
-      this.actionButtons['show-search'] = this.addAction('lucide-search', t('Search...'), () => {
-        this.emitter.emit('hotkey', { commandId: 'editor:open-search' });
-      });
-    } else if (!stateManager.getSetting('show-search') && this.actionButtons['show-search']) {
-      this.actionButtons['show-search'].remove();
-      delete this.actionButtons['show-search'];
-    }
-
-    if (
-      stateManager.getSetting('show-view-as-markdown') &&
-      !this.actionButtons['show-view-as-markdown']
-    ) {
-      this.actionButtons['show-view-as-markdown'] = this.addAction(
-        'lucide-file-text',
-        t('Open as markdown'),
-        () => {
-          this.plugin.kanbanFileModes[(this.leaf as any).id || this.file.path] = 'markdown';
-          this.plugin.setMarkdownView(this.leaf);
-        }
-      );
-    } else if (
-      !stateManager.getSetting('show-view-as-markdown') &&
-      this.actionButtons['show-view-as-markdown']
-    ) {
-      this.actionButtons['show-view-as-markdown'].remove();
-      delete this.actionButtons['show-view-as-markdown'];
-    }
-
-    if (stateManager.getSetting('show-archive-all') && !this.actionButtons['show-archive-all']) {
-      this.actionButtons['show-archive-all'] = this.addAction(
-        'lucide-archive',
-        t('Archive completed cards'),
-        () => {
-          const stateManager = this.plugin.stateManagers.get(this.file);
-          stateManager.archiveCompletedCards();
-        }
-      );
-    } else if (
-      !stateManager.getSetting('show-archive-all') &&
-      this.actionButtons['show-archive-all']
-    ) {
-      this.actionButtons['show-archive-all'].remove();
-      delete this.actionButtons['show-archive-all'];
-    }
-
-    if (stateManager.getSetting('show-add-list') && !this.actionButtons['show-add-list']) {
-      const btn = this.addAction('lucide-plus-circle', t('Add a list'), () => {
-        this.emitter.emit('showLaneForm', undefined);
-      });
-
-      btn.addClass(c('ignore-click-outside'));
-
-      this.actionButtons['show-add-list'] = btn;
-    } else if (!stateManager.getSetting('show-add-list') && this.actionButtons['show-add-list']) {
-      this.actionButtons['show-add-list'].remove();
-      delete this.actionButtons['show-add-list'];
-    }
-  };
 
   clear() {
     /*
