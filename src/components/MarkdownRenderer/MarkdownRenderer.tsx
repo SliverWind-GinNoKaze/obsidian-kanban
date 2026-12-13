@@ -2,12 +2,15 @@
 import classcat from 'classcat';
 import Mark from 'mark.js';
 import moment from 'moment';
-import { Component, MarkdownRenderer as ObsidianRenderer, getLinkpath } from 'obsidian';
+import { Component, MarkdownRenderer as ObsidianRenderer, getLinkpath, setIcon } from 'obsidian';
 import { CSSProperties, memo, useEffect, useRef } from 'preact/compat';
 import { useContext } from 'preact/hooks';
 import { KanbanView } from 'src/KanbanView';
 import { DndManagerContext, EntityManagerContext } from 'src/dnd/components/context';
+import { getTaskMarkers, prepareTaskPreview } from 'src/helpers/taskProgress';
+import { getTaskState } from 'src/helpers/taskStates';
 import { PromiseCapability } from 'src/helpers/util';
+import { t } from 'src/lang/helpers';
 
 import { applyCheckboxIndexes } from '../../helpers/renderMarkdown';
 import { IntersectionObserverContext, KanbanContext, SortContext } from '../context';
@@ -61,6 +64,7 @@ export class BasicMarkdownRenderer extends Component {
   renderCapability: PromiseCapability;
   observer: ResizeObserver;
   isVisible: boolean = false;
+  checkboxController: 'builtin' | 'external';
   mark: Mark;
 
   lastWidth = -1;
@@ -87,15 +91,47 @@ export class BasicMarkdownRenderer extends Component {
   // eslint-disable-next-line react/require-render-return
   async render() {
     this.containerEl.empty();
+    const manager = this.view.plugin.getStateManager(this.view.file);
+    this.checkboxController = manager.getSetting('checkbox-controller') ?? 'builtin';
+    const tasks = this.checkboxController === 'builtin' ? getTaskMarkers(this.markdown) : [];
 
     await ObsidianRenderer.render(
       this.view.app,
-      this.markdown,
+      this.checkboxController === 'builtin'
+        ? prepareTaskPreview(this.markdown, tasks)
+        : this.markdown,
       this.containerEl,
       this.view.file.path,
       this
     );
 
+    if (this.checkboxController === 'builtin') {
+      for (const slot of Array.from(
+        this.containerEl.querySelectorAll<HTMLElement>('.kanban-plugin__task-slot')
+      )) {
+        const index = Number(slot.dataset.kanbanTaskIndex);
+        const task = tasks[index];
+        if (!task || slot.closest('.markdown-embed')) continue;
+        slot.addClass(c('checkbox-control'));
+        slot.closest('li')?.addClass(c('task-list-item'));
+        const state = getTaskState(task.symbol);
+        const input = slot.createEl('input', {
+          type: 'checkbox',
+          cls: c('checkbox-input'),
+          attr: {
+            'aria-label': t(state.label),
+            'data-checkbox-index': String(index),
+            'data-kanban-task': task.symbol,
+          },
+        });
+        input.checked = manager.isTaskSymbolComplete(task.symbol);
+        const visual = slot.createSpan({
+          cls: c(`checkbox-state-${state.group}`),
+          attr: { 'aria-hidden': 'true' },
+        });
+        setIcon(visual.createSpan({ cls: c('icon') }), `lucide-${state.icon}`);
+      }
+    }
     this.renderCapability.resolve();
     if (!(this.view as any)?._loaded || !(this as any)._loaded) return;
 
@@ -132,7 +168,8 @@ export class BasicMarkdownRenderer extends Component {
         const { targetNode } = evt;
         if (
           targetNode.instanceOf(HTMLElement) &&
-          targetNode.hasClass('task-list-item-checkbox') &&
+          (targetNode.hasClass('task-list-item-checkbox') ||
+            targetNode.hasClass(c('checkbox-input'))) &&
           !targetNode.closest('.markdown-embed')
         ) {
           evt.preventDefault();
@@ -146,7 +183,11 @@ export class BasicMarkdownRenderer extends Component {
       'contextmenu',
       (evt) => {
         const { targetNode } = evt;
-        if (targetNode.instanceOf(HTMLElement) && targetNode.hasClass('task-list-item-checkbox')) {
+        if (
+          targetNode.instanceOf(HTMLElement) &&
+          (targetNode.hasClass('task-list-item-checkbox') ||
+            targetNode.hasClass(c('checkbox-input')))
+        ) {
           evt.preventDefault();
           evt.stopPropagation();
         }
@@ -226,6 +267,7 @@ export const MarkdownRenderer = memo(function MarkdownPreviewRenderer({
   ...divProps
 }: MarkdownRendererProps) {
   const { view, stateManager } = useContext(KanbanContext);
+  const checkboxController = stateManager.useSetting('checkbox-controller') ?? 'builtin';
   const entityManager = useContext(EntityManagerContext);
   const dndManager = useContext(DndManagerContext);
   const sortContext = useContext(SortContext);
@@ -311,7 +353,11 @@ export const MarkdownRenderer = memo(function MarkdownPreviewRenderer({
   // Respond to changes to the markdown string
   useEffect(() => {
     const preview = renderer.current;
-    if (!preview || markdownString === preview.markdown) return;
+    if (
+      !preview ||
+      (markdownString === preview.markdown && checkboxController === preview.checkboxController)
+    )
+      return;
 
     preview.renderCapability.resolve();
 
@@ -320,7 +366,7 @@ export const MarkdownRenderer = memo(function MarkdownPreviewRenderer({
       colorizeTags(elRef.current, getTagColor);
       colorizeDates(elRef.current, getDateColor);
     });
-  }, [markdownString]);
+  }, [markdownString, checkboxController]);
 
   useEffect(() => {
     if (!renderer.current) return;

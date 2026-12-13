@@ -153,11 +153,7 @@ export const LaneHeader = memo(function LaneHeader({
           title={lane.data.title}
         />
 
-        <LaneLimitCounter
-          editState={editState}
-          itemCount={lane.children.length}
-          maxItems={lane.data.maxItems}
-        />
+        <LaneLimitCounter editState={editState} lane={lane} />
 
         <LaneButtons
           editState={editState}

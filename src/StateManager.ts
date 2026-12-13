@@ -369,6 +369,12 @@ export class StateManager {
     return this.getSetting('checkbox-controller') === 'external' ? getTaskStatusDone() : 'x';
   }
 
+  isTaskSymbolComplete(symbol: string) {
+    return this.getSetting('checkbox-controller') === 'external'
+      ? symbol === this.getDoneSymbol()
+      : getTaskState(symbol).group === 'completed';
+  }
+
   isTaskComplete(item: Item) {
     return this.getSetting('checkbox-controller') === 'external'
       ? item.data.checked && item.data.checkChar === this.getDoneSymbol()

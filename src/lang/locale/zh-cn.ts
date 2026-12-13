@@ -2,6 +2,9 @@
 import { Lang } from './en';
 
 const lang: Partial<Lang> = {
+  'List capacity': '卡片上限',
+  'Card completion': '卡片完成进度',
+  'Checkbox completion': '全部 Checkbox 完成进度',
   'To do': '待办',
   Cancelled: '已取消',
   Scheduled: '已安排',

@@ -1,6 +1,9 @@
 // English
 
 const en = {
+  'List capacity': 'List capacity',
+  'Card completion': 'Card completion',
+  'Checkbox completion': 'Checkbox completion',
   Archived: 'Archived',
   'Show lane progress': 'Show lane progress',
   'Show Task Genius status segments below each list header.':

@@ -773,15 +773,67 @@ button.kanban-plugin__lane-action-add {
 }
 
 div.kanban-plugin__lane-title-count {
-  border-radius: 3px;
   color: var(--text-muted);
-  display: block;
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+  gap: 3px;
   font-size: 13px;
   line-height: 1;
-  padding: 4px;
+  padding: 0;
 }
 
-div.kanban-plugin__lane-title-count.wip-exceeded {
+.kanban-plugin__lane-count-pill {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 5px;
+  padding: 4px 7px;
+  border-radius: 999px;
+  background: var(--background-modifier-hover);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+progress.kanban-plugin__count-ring {
+  --kanban-ring-thickness: 2px;
+  --kanban-ring-fill: var(--interactive-accent);
+  --kanban-ring-track: var(--background-modifier-border);
+  appearance: none;
+  display: block;
+  flex: 0 0 auto;
+  inline-size: 14px;
+  block-size: 14px;
+  margin: 0;
+  border-radius: 50%;
+  border: var(--kanban-ring-thickness) solid transparent;
+  background: conic-gradient(var(--kanban-ring-fill) calc(var(--kanban-ring-value, 0) * 1%), var(--kanban-ring-track) 0);
+  background-clip: border-area;
+  background-origin: border-box;
+  &::-webkit-progress-bar { display: none; background: none; }
+  &::-webkit-progress-value { display: none; background: none; }
+  &::-moz-progress-bar { display: none; background: none; }
+}
+
+@supports not (background-clip: border-area) {
+  progress.kanban-plugin__count-ring {
+    border: 0;
+    mask-image: radial-gradient(transparent calc(50% - var(--kanban-ring-thickness)), black calc(50% - var(--kanban-ring-thickness) + 0.5px));
+  }
+}
+
+@media (forced-colors: active) {
+  progress.kanban-plugin__count-ring {
+    forced-color-adjust: none;
+    --kanban-ring-fill: CanvasText;
+    --kanban-ring-track: Canvas;
+  }
+}
+
+.kanban-plugin__task-slot { vertical-align: middle; }
+li.kanban-plugin__task-list-item { list-style: none; }
+
+div.kanban-plugin__lane-title-count.wip-exceeded .kanban-plugin__lane-count-pill:first-child {
   font-weight: bold;
   color: var(--text-normal);
   background-color: rgba(var(--background-modifier-error-rgb), 0.25);

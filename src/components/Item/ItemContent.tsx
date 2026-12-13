@@ -15,6 +15,7 @@ import { useNestedEntityPath } from 'src/dnd/components/Droppable';
 import { Path } from 'src/dnd/types';
 import { getCheckboxCycleStatus, showCheckboxStyleMenu } from 'src/helpers/checkboxStyleMenu';
 import { applyCheckboxIndexes } from 'src/helpers/renderMarkdown';
+import { getTaskMarkers, setTaskMarker } from 'src/helpers/taskProgress';
 import { getNextTaskState } from 'src/helpers/taskStates';
 import { toggleTaskString } from 'src/parsers/helpers/inlineMetadata';
 
@@ -95,48 +96,22 @@ function checkCheckbox(
   checkboxIndex: number,
   symbol?: string
 ) {
-  let count = 0;
-
-  const lines = title.split(/\n\r?/g);
-  const results: string[] = [];
-
-  lines.forEach((line) => {
-    if (count > checkboxIndex) {
-      results.push(line);
-      return;
-    }
-
-    const match = line.match(/^(\s*>)*(\s*[-+*]\s+?\[)([^\]])(\]\s+)/);
-
-    if (match) {
-      if (count === checkboxIndex) {
-        const external = stateManager.getSetting('checkbox-controller') === 'external';
-        const nextSymbol =
-          symbol ??
-          (external
-            ? getCheckboxCycleStatus(stateManager.app, match[3])
-            : getNextTaskState(match[3]));
-        const updates = nextSymbol === undefined ? toggleTaskString(line, stateManager.file) : null;
-        if (updates) {
-          results.push(updates);
-        } else {
-          const check = nextSymbol ?? (match[3] === ' ' ? stateManager.getDoneSymbol() : ' ');
-          const m1 = match[1] ?? '';
-          const m2 = match[2] ?? '';
-          const m4 = match[4] ?? '';
-          results.push(m1 + m2 + check + m4 + line.slice(match[0].length));
-        }
-      } else {
-        results.push(line);
-      }
-      count++;
-      return;
-    }
-
-    results.push(line);
-  });
-
-  return results.join('\n');
+  const task = getTaskMarkers(title)[checkboxIndex];
+  if (!task) return title;
+  const external = stateManager.getSetting('checkbox-controller') === 'external';
+  const next =
+    symbol ??
+    (external
+      ? getCheckboxCycleStatus(stateManager.app, task.symbol)
+      : getNextTaskState(task.symbol));
+  if (next !== undefined) return setTaskMarker(title, checkboxIndex, next);
+  const lineStart = title.lastIndexOf('\n', task.start) + 1;
+  const nextLine = title.indexOf('\n', task.end);
+  const lineEnd = nextLine < 0 ? title.length : nextLine;
+  const update = toggleTaskString(title.slice(lineStart, lineEnd), stateManager.file);
+  return update
+    ? title.slice(0, lineStart) + update + title.slice(lineEnd)
+    : setTaskMarker(title, checkboxIndex, task.symbol === ' ' ? stateManager.getDoneSymbol() : ' ');
 }
 
 export function Tags({
@@ -263,7 +238,10 @@ export const ItemContent = memo(function ItemContent({
     (e: MouseEvent) => {
       const target = e.targetNode;
 
-      if (target.instanceOf(HTMLElement) && target.hasClass('task-list-item-checkbox')) {
+      if (
+        target.instanceOf(HTMLElement) &&
+        (target.hasClass('task-list-item-checkbox') || target.hasClass(c('checkbox-input')))
+      ) {
         if (target.dataset.src || target.closest('.markdown-embed')) {
           return;
         }
@@ -287,12 +265,19 @@ export const ItemContent = memo(function ItemContent({
   const onCheckboxContextMenu = useCallback(
     (event: MouseEvent) => {
       const target = event.targetNode;
-      if (!target.instanceOf(HTMLElement) || !target.hasClass('task-list-item-checkbox')) return;
+      if (
+        !target.instanceOf(HTMLElement) ||
+        !(target.hasClass('task-list-item-checkbox') || target.hasClass(c('checkbox-input')))
+      )
+        return;
       if (target.dataset.src || target.closest('.markdown-embed')) return;
       applyCheckboxIndexes(event.currentTarget as HTMLElement);
       const index = Number.parseInt(target.dataset.checkboxIndex, 10);
       if (!Number.isInteger(index)) return;
-      const current = target.closest('li.task-list-item')?.getAttribute('data-task') || ' ';
+      const current =
+        target.dataset.kanbanTask ??
+        target.closest('li.task-list-item')?.getAttribute('data-task') ??
+        ' ';
       if (controller !== 'external') {
         event.preventDefault();
         event.stopPropagation();

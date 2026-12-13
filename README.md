@@ -1,6 +1,8 @@
 # Obsidian Kanban Plugin
 
-## Maintained fork: 2.0.55
+## Maintained fork: 2.0.56
+
+Version 2.0.56 adds two rounded completion badges to each list header: completed cards / all cards, and completed checkboxes / all card and nested-task checkboxes, each with a progress ring. Nested tasks at every depth use a shared Markdown-structure parser for counting and updates. Built-in mode masks task syntax before Markdown postprocessing and supplies Kanban-owned controls afterward, so external checkbox plugins cannot replace those controls; changing control modes rebuilds cached previews. See [nested task regression](docs/Development/2026-12-13-nested-progress.md).
 
 Version 2.0.55 moves Kanban actions into a dedicated toolbar with the board icon and extension-free file name. It adds status segments beneath each list header, an optional rightmost archive column, and a built-in 6-column checkbox status grid shared by parent cards and nested tasks. Built-in control is the default; the external-plugin mode is mutually exclusive. List, card, view and checkbox menus now toggle and replace each other instead of stacking. See [the UI regression record](docs/Development/2026-12-13-kanban-ui.md).
 

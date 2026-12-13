@@ -1,13 +1,23 @@
 import { EditorView, ViewUpdate } from '@codemirror/view';
 import classcat from 'classcat';
-import { Dispatch, StateUpdater, useCallback, useContext, useEffect, useRef } from 'preact/hooks';
+import {
+  Dispatch,
+  StateUpdater,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+} from 'preact/hooks';
 import { laneTitleWithMaxItems } from 'src/helpers';
+import { getLaneCompletion } from 'src/helpers/taskProgress';
+import { t } from 'src/lang/helpers';
 
 import { MarkdownEditor, allowNewLine } from '../Editor/MarkdownEditor';
 import { MarkdownRenderer } from '../MarkdownRenderer/MarkdownRenderer';
 import { KanbanContext } from '../context';
 import { c } from '../helpers';
-import { EditState, EditingState, isEditing } from '../types';
+import { EditState, EditingState, Lane, isEditing } from '../types';
 
 export interface LaneTitleProps {
   title: string;
@@ -18,36 +28,53 @@ export interface LaneTitleProps {
   id: string;
 }
 
-export function LaneLimitCounter({
-  maxItems,
-  itemCount,
-  editState,
-}: {
-  maxItems: number;
-  itemCount: number;
-  editState: EditState;
-}) {
+function CompletionPill({ done, total, label }: { done: number; total: number; label: string }) {
+  const text = `${done}/${total}`;
+  return (
+    <div className={c('lane-count-pill')} title={`${label}: ${text}`}>
+      <progress
+        className={c('count-ring')}
+        max={Math.max(total, 1)}
+        value={done}
+        aria-label={label}
+        aria-valuetext={text}
+        ref={(element) =>
+          element?.setCssProps({ '--kanban-ring-value': String(total ? (done / total) * 100 : 0) })
+        }
+      />
+      <span aria-hidden="true">{text}</span>
+    </div>
+  );
+}
+
+export function LaneLimitCounter({ lane, editState }: { lane: Lane; editState: EditState }) {
   const { stateManager } = useContext(KanbanContext);
-  const hideCount = stateManager.getSetting('hide-card-count');
-
+  const hideCount = stateManager.useSetting('hide-card-count');
+  const controller = stateManager.useSetting('checkbox-controller');
+  const counts = useMemo(
+    () => getLaneCompletion(lane, (symbol) => stateManager.isTaskSymbolComplete(symbol)),
+    [lane.children, stateManager, controller]
+  );
+  const maxItems = lane.data.maxItems;
   if (hideCount || isEditing(editState)) return null;
-
   return (
     <div
       className={classcat([
         c('lane-title-count'),
-        {
-          'wip-exceeded': maxItems && maxItems < itemCount,
-        },
+        { 'wip-exceeded': maxItems && maxItems < counts.cardsTotal },
       ])}
+      title={maxItems > 0 ? `${t('List capacity')}: ${counts.cardsTotal}/${maxItems}` : undefined}
     >
-      {itemCount}
-      {maxItems > 0 && (
-        <>
-          <span className={c('lane-title-count-separator')}>/</span>
-          <span className={c('lane-title-count-limit')}>{maxItems}</span>
-        </>
-      )}
+      <CompletionPill
+        done={counts.cardsDone}
+        total={counts.cardsTotal}
+        label={t('Card completion')}
+      />
+      <CompletionPill
+        done={counts.checkboxesDone}
+        total={counts.checkboxesTotal}
+        label={t('Checkbox completion')}
+      />
     </div>
   );
 }

@@ -1,10 +1,7 @@
-# 2.0.55
+# 2.0.56
 
-- Add a dedicated Kanban toolbar with the board icon, file basename, and wider horizontal padding.
-- Use Lucide plus icons for add-card controls.
-- Display Task Genius-style multistate progress along each list header bottom edge.
-- Toggle archived cards in a rightmost column with a vertical Archived divider; highlight the archive icon while enabled.
-- Add a built-in 6-by-4 checkbox status grid for parent cards and nested tasks, with keyboard navigation and a mutually exclusive external-plugin mode.
-- Toggle repeated menu clicks and close the previous list, card, view or status menu when another opens.
+- Replace the list count with two stacked pill badges and rings: completed cards / cards, and completed checkboxes / all card and nested-task checkboxes.
+- Count and update tasks at arbitrary Markdown nesting depths, preserving surrounding text and IDs while excluding fenced and escaped examples.
+- Isolate built-in nested checkboxes from external Markdown replacement processors, and rebuild previews when switching control modes.
 
-Validation: production build, TypeScript, ESLint and isolated Obsidian 1.15.1 regression with Task Genius 10.1.3, Checkbox Style Menu 1.4.1 and Multistate Checkboxes 1.1.0. Physical mobile hardware remains untested.
+Validation: TypeScript, ESLint, production build, focused parser regression, and Obsidian 1.15.1 with Task Genius, Checkbox Style Menu and Multistate Checkboxes enabled together. Physical mobile devices remain untested.
