@@ -57,18 +57,12 @@ button.kanban-plugin__board-header-button {
   box-shadow: none;
   color: var(--text-muted);
   padding: var(--size-4-2);
-  min-inline-size: 40px;
-  min-block-size: 40px;
+  min-inline-size: 32px;
+  min-block-size: 32px;
   height: auto;
-  .kanban-plugin__icon { --icon-size: 32px; display: flex; }
+  .kanban-plugin__icon { --icon-size: 16px; display: flex; }
   &[aria-pressed='true'] { color: var(--interactive-accent); }
   &:hover { background: var(--background-modifier-hover); }
-}
-
-// Search 图标保持 16px，与其他操作按钮区分开。
-// Keep the search icon at 16px, distinct from the other header actions.
-button.kanban-plugin__board-header-button-search {
-  .kanban-plugin__icon { --icon-size: 16px; }
 }
 
 @media (pointer: coarse) {
