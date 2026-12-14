@@ -25,6 +25,7 @@ export function BoardHeader({
 
   const actions = [
     {
+      id: 'archive',
       show: true,
       icon: archiveViewIcon,
       label: `${t('View archive')} (${archiveCount})`,
@@ -32,12 +33,14 @@ export function BoardHeader({
       action: () => view.setArchiveView(!archiveVisible),
     },
     {
+      id: 'settings',
       show: showSettings,
       icon: 'lucide-settings',
       label: t('Open board settings'),
       action: () => view.getBoardSettings(),
     },
     {
+      id: 'view',
       show: showView,
       icon: 'lucide-view',
       label: t('Board view'),
@@ -45,6 +48,7 @@ export function BoardHeader({
         toggleViewMenu(view, event, () => view.addViewMenuItems(new Menu())),
     },
     {
+      id: 'search',
       show: showSearch,
       icon: 'lucide-search',
       label: t('Search...'),
@@ -53,6 +57,7 @@ export function BoardHeader({
       },
     },
     {
+      id: 'markdown',
       show: showMarkdown,
       icon: 'lucide-file-text',
       label: t('Open as markdown'),
@@ -61,6 +66,7 @@ export function BoardHeader({
       },
     },
     {
+      id: 'archive',
       show: showArchive,
       icon: 'lucide-archive',
       label: t('Archive completed cards'),
@@ -69,6 +75,7 @@ export function BoardHeader({
       },
     },
     {
+      id: 'add-list',
       show: showList,
       icon: 'lucide-plus',
       label: t('Add a list'),
@@ -93,7 +100,9 @@ export function BoardHeader({
             <button
               key={action.icon}
               type="button"
-              className={`${c('board-header-button')} ${c('ignore-click-outside')} clickable-icon`}
+              className={`${c('board-header-button')} ${c(
+                `board-header-button-${action.id}`
+              )} ${c('ignore-click-outside')} clickable-icon`}
               aria-label={action.label}
               aria-pressed={action.pressed}
               onClick={action.action}
