@@ -42,6 +42,7 @@ const lang: Partial<Lang> = {
   Abandoned: '已放弃',
   Planned: '已计划',
   'Not started': '未开始',
+  Total: '总数',
   'View archive': '查看归档',
   'Archived cards': '已归档卡片',
   'No archived cards': '暂无归档卡片',

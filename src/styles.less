@@ -161,7 +161,9 @@ input.kanban-plugin__checkbox-input {
   left: var(--checkbox-panel-left, 8px);
   top: var(--checkbox-panel-top, 8px);
   margin: 0;
-  z-index: 10000;
+  // 位于工具提示层（70）之下、菜单层（65）之上，避免气泡被遮挡。
+  // Below the tooltip layer (70) and above the menu layer (65) so bubbles stay visible.
+  z-index: calc(var(--layer-tooltip, 70) - 1);
   display: grid;
   grid-template-columns: repeat(6, 32px);
   gap: 3px;
@@ -184,14 +186,6 @@ input.kanban-plugin__checkbox-input {
     .kanban-plugin__icon { display: flex; --icon-size: 18px; }
     &[aria-pressed='true'] { background: var(--background-modifier-hover); outline: 1px solid var(--interactive-accent); }
     &:hover { background: var(--background-modifier-hover); }
-  }
-}
-
-@supports (position-area: block-end inline-end) {
-  .kanban-plugin__checkbox-panel[popover] {
-    inset: auto;
-    position-area: block-end inline-end;
-    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
   }
 }
 

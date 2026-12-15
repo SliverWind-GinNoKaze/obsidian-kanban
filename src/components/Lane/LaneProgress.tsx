@@ -1,4 +1,5 @@
 import { useContext } from 'preact/hooks';
+import { getTaskMarkers } from 'src/helpers/taskProgress';
 import { TaskGroup, getTaskState } from 'src/helpers/taskStates';
 import { t } from 'src/lang/helpers';
 
@@ -34,9 +35,18 @@ export function LaneProgress({ lane }: { lane: Lane }) {
       ? 'completed'
       : getTaskState(item.data.checkChar).group;
     counts[group]++;
+    // 子条目任务同样计入进度条。 / Nested sub-tasks count toward the progress bar too.
+    for (const task of getTaskMarkers(item.data.titleRaw)) {
+      const taskGroup = stateManager.isTaskSymbolComplete(task.symbol)
+        ? 'completed'
+        : getTaskState(task.symbol).group;
+      counts[taskGroup]++;
+    }
   }
-  const total = lane.children.length;
-  const summary = groups.map(({ key, label }) => `${t(label)}: ${counts[key]}`).join(', ');
+  const total = groups.reduce((sum, { key }) => sum + counts[key], 0);
+  const summary = `${groups
+    .map(({ key, label }) => `${t(label)}: ${counts[key]}`)
+    .join(', ')}, ${t('Total')}: ${total}`;
   return (
     <div className={c('lane-progress')} title={summary}>
       <progress

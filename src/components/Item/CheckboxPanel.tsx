@@ -1,5 +1,5 @@
 import { createPortal } from 'preact/compat';
-import { useEffect, useRef } from 'preact/hooks';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { getTaskState, taskStates } from 'src/helpers/taskStates';
 import { hideWindowMenu } from 'src/helpers/viewMenu';
 import { t } from 'src/lang/helpers';
@@ -16,20 +16,16 @@ interface CheckboxPanelProps {
 
 export function CheckboxPanel({ anchor, current, onSelect, onClose }: CheckboxPanelProps) {
   const panelRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const panel = panelRef.current;
     const doc = anchor.ownerDocument;
     const win = doc.defaultView;
     if (!panel || !win) return;
     hideWindowMenu(doc);
     doc.addEventListener('kanban-menu-open', onClose);
-    // 原生弹出层避免列容器裁剪；旧版 Electron 使用 body portal 与视口限位。
-    // Native popovers escape lane clipping; older Electron uses a viewport-clamped body portal.
-    const native = 'popover' in win.HTMLElement.prototype;
-    if (native) {
-      panel.setAttribute('popover', 'auto');
-      panel.showPopover();
-    }
+    // 使用 body 内固定定位而非原生 popover 顶层，保证工具提示可见且点击不会立即关闭。
+    // Use a fixed body portal instead of a native popover top layer so tooltips stay visible
+    // and the click that follows a long press does not light-dismiss the panel.
     const position = () => {
       const rect = anchor.getBoundingClientRect();
       panel.setCssProps({
@@ -38,9 +34,6 @@ export function CheckboxPanel({ anchor, current, onSelect, onClose }: CheckboxPa
       });
     };
     position();
-    const anchorName = `--kanban-checkbox-${Date.now()}-${Math.floor(Math.random() * 100000)}`;
-    anchor.setCssProps({ 'anchor-name': anchorName });
-    panel.setCssProps({ 'position-anchor': anchorName });
     (
       panel.querySelector<HTMLButtonElement>('[aria-pressed="true"]') ??
       panel.querySelector<HTMLButtonElement>('button')
@@ -53,20 +46,14 @@ export function CheckboxPanel({ anchor, current, onSelect, onClose }: CheckboxPa
     const scroll = (event: Event) => {
       if (!panel.contains(event.target as Node)) position();
     };
-    const toggle = (event: Event & { newState?: string }) => {
-      if (event.newState === 'closed') onClose();
-    };
     doc.addEventListener('pointerdown', dismiss, true);
     doc.addEventListener('scroll', scroll, true);
     win.addEventListener('resize', resize);
-    panel.addEventListener('toggle', toggle);
     return () => {
       doc.removeEventListener('kanban-menu-open', onClose);
       doc.removeEventListener('pointerdown', dismiss, true);
       doc.removeEventListener('scroll', scroll, true);
       win.removeEventListener('resize', resize);
-      panel.removeEventListener('toggle', toggle);
-      anchor.setCssProps({ 'anchor-name': '' });
     };
   }, [anchor, onClose]);
 

@@ -13,6 +13,7 @@ const en = {
   Abandoned: 'Abandoned',
   Planned: 'Planned',
   'Not started': 'Not started',
+  Total: 'Total',
   'To do': 'To do',
   Rescheduled: 'Rescheduled',
   Question: 'Question',
