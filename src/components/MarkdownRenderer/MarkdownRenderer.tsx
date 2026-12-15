@@ -62,7 +62,9 @@ export class BasicMarkdownRenderer extends Component {
   containerEl: HTMLElement;
   wrapperEl: HTMLElement;
   renderCapability: PromiseCapability;
-  observer: ResizeObserver;
+  observer: ResizeObserver | null = null;
+  observeTimeout = 0;
+  handlersAttached = false;
   isVisible: boolean = false;
   checkboxController: 'builtin' | 'external';
   mark: Mark;
@@ -84,8 +86,89 @@ export class BasicMarkdownRenderer extends Component {
     this.renderCapability = new PromiseCapability<void>();
   }
 
+  private handleContainerClick = (evt: MouseEvent) => {
+    const { targetNode } = evt;
+    if (
+      targetNode.instanceOf(HTMLElement) &&
+      (targetNode.hasClass('task-list-item-checkbox') || targetNode.hasClass(c('checkbox-input'))) &&
+      !targetNode.closest('.markdown-embed')
+    ) {
+      evt.preventDefault();
+      evt.stopPropagation();
+    }
+  };
+
+  private handleContainerContextMenu = (evt: MouseEvent) => {
+    const { targetNode } = evt;
+    if (
+      targetNode.instanceOf(HTMLElement) &&
+      (targetNode.hasClass('task-list-item-checkbox') || targetNode.hasClass(c('checkbox-input')))
+    ) {
+      evt.preventDefault();
+      evt.stopPropagation();
+    }
+  };
+
+  private handleResize: ResizeObserverCallback = (entries) => {
+    if (!entries.length) return;
+
+    const entry = entries.first().contentBoxSize[0];
+    if (entry.blockSize === 0) return;
+
+    if (this.wrapperEl) {
+      const rect = this.wrapperEl.getBoundingClientRect();
+      if (this.lastRefHeight === -1 || rect.height > 0) {
+        this.lastRefHeight = rect.height;
+        this.lastRefWidth = rect.width;
+      }
+    }
+
+    this.lastWidth = entry.inlineSize;
+    this.lastHeight = entry.blockSize;
+  };
+
+  private attachHandlers() {
+    if (this.handlersAttached) return;
+    this.handlersAttached = true;
+    this.containerEl.addEventListener('click', this.handleContainerClick, true);
+    this.containerEl.addEventListener('contextmenu', this.handleContainerContextMenu, true);
+  }
+
+  private detachHandlers() {
+    if (!this.handlersAttached) return;
+    this.handlersAttached = false;
+    this.containerEl.removeEventListener('click', this.handleContainerClick, true);
+    this.containerEl.removeEventListener('contextmenu', this.handleContainerContextMenu, true);
+  }
+
+  private attachObserver() {
+    if (this.observer) return;
+    const { containerEl } = this;
+    this.observer = new ResizeObserver(this.handleResize);
+    containerEl.win.clearTimeout(this.observeTimeout);
+    this.observeTimeout = containerEl.win.setTimeout(() => {
+      this.observeTimeout = 0;
+      if (this.observer) this.observer.observe(containerEl, { box: 'border-box' });
+    });
+  }
+
+  private detachObserver() {
+    this.containerEl.win.clearTimeout(this.observeTimeout);
+    this.observeTimeout = 0;
+    this.observer?.disconnect();
+    this.observer = null;
+  }
+
   onload() {
-    this.render();
+    this.attachHandlers();
+    this.attachObserver();
+    void this.render();
+  }
+
+  onunload() {
+    this.detachHandlers();
+    this.detachObserver();
+    this.mark.unmark();
   }
 
   // eslint-disable-next-line react/require-render-return
@@ -139,61 +222,6 @@ export class BasicMarkdownRenderer extends Component {
 
     this.resolveLinks();
     applyCheckboxIndexes(containerEl);
-
-    this.observer = new ResizeObserver((entries) => {
-      if (!entries.length) return;
-
-      const entry = entries.first().contentBoxSize[0];
-      if (entry.blockSize === 0) return;
-
-      if (this.wrapperEl) {
-        const rect = this.wrapperEl.getBoundingClientRect();
-        if (this.lastRefHeight === -1 || rect.height > 0) {
-          this.lastRefHeight = rect.height;
-          this.lastRefWidth = rect.width;
-        }
-      }
-
-      this.lastWidth = entry.inlineSize;
-      this.lastHeight = entry.blockSize;
-    });
-
-    containerEl.win.setTimeout(() => {
-      this.observer.observe(containerEl, { box: 'border-box' });
-    });
-
-    containerEl.addEventListener(
-      'click',
-      (evt) => {
-        const { targetNode } = evt;
-        if (
-          targetNode.instanceOf(HTMLElement) &&
-          (targetNode.hasClass('task-list-item-checkbox') ||
-            targetNode.hasClass(c('checkbox-input'))) &&
-          !targetNode.closest('.markdown-embed')
-        ) {
-          evt.preventDefault();
-          evt.stopPropagation();
-        }
-      },
-      { capture: true }
-    );
-
-    containerEl.addEventListener(
-      'contextmenu',
-      (evt) => {
-        const { targetNode } = evt;
-        if (
-          targetNode.instanceOf(HTMLElement) &&
-          (targetNode.hasClass('task-list-item-checkbox') ||
-            targetNode.hasClass(c('checkbox-input')))
-        ) {
-          evt.preventDefault();
-          evt.stopPropagation();
-        }
-      },
-      { capture: true }
-    );
   }
 
   migrate(el: HTMLElement) {
@@ -315,6 +343,12 @@ export const MarkdownRenderer = memo(function MarkdownPreviewRenderer({
       if (dragManager.dragEntityId === entityManager.parent.entityId) return;
 
       if (preview.isVisible && !isVisible) {
+        // 拖拽把源卡片隐藏期间不要摘除正文；否则恢复显示后会留下空白卡片。
+        // Never detach the body while drag hides the source card, or restoring
+        // display would leave an empty card behind.
+        if (entityManager.measureNode?.style.display === 'none') {
+          return;
+        }
         preview.hide();
       } else if (!preview.isVisible && isVisible) {
         preview.show();

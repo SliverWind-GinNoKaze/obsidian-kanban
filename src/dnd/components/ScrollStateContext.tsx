@@ -50,6 +50,7 @@ export function useStoredScrollState(id: string, index: number | undefined) {
     el.addEventListener('scroll', onScroll);
 
     return () => {
+      onScroll.cancel();
       el.removeEventListener('scroll', onScroll);
     };
   }, [scrollStateManager, id, index]);

@@ -46,6 +46,7 @@ export class ScrollManager {
 
   scrollFrame: number = 0;
   activeScroll: Map<Side, number>;
+  destroyed = false;
 
   constructor(
     dndManager: DndManager,
@@ -64,6 +65,7 @@ export class ScrollManager {
   }
 
   initNodes(scrollEl: HTMLElement) {
+    this.destroyed = false;
     this.scrollEl = scrollEl;
     this.scrollEl.dataset.hitboxid = this.instanceId;
     this.scrollEl.dataset.scrollid = this.instanceId;
@@ -126,9 +128,15 @@ export class ScrollManager {
   destroy() {
     if (!this.scrollEl && !this.observer) return;
 
+    this.destroyed = true;
+    this.activeScroll.clear();
+    if (this.scrollFrame) {
+      this.scrollEl?.win.cancelAnimationFrame(this.scrollFrame);
+      this.scrollFrame = 0;
+    }
     this.observerQueue.length = 0;
     this.handleEntityUnregistration();
-    this.observer.disconnect();
+    this.observer?.disconnect();
     this.unbindScrollHandlers();
     this.scrollEl.removeEventListener('scroll', this.onScroll);
     this.dndManager.emitter.off('scrollResize', this.onScroll);
@@ -209,6 +217,10 @@ export class ScrollManager {
 
   onDragEnd = () => {
     this.activeScroll.clear();
+    if (this.scrollFrame) {
+      this.scrollEl?.win.cancelAnimationFrame(this.scrollFrame);
+      this.scrollFrame = 0;
+    }
   };
 
   handleBeginDragScroll = ({ scrollEntitySide, scrollStrength }: ScrollEventData) => {
@@ -242,11 +254,14 @@ export class ScrollManager {
   }
 
   handleDragScroll() {
-    if (this.activeScroll.size === 0) {
+    if (this.destroyed || this.activeScroll.size === 0) {
       return;
     }
 
-    this.scrollEl.win.requestAnimationFrame(() => {
+    this.scrollFrame = this.scrollEl.win.requestAnimationFrame(() => {
+      this.scrollFrame = 0;
+      if (this.destroyed || this.activeScroll.size === 0) return;
+
       const scrollBy = {
         left: 0,
         top: 0,

@@ -78,11 +78,13 @@ export class KanbanView extends TextFileView implements HoverParent {
   }
 
   async prerender(board: Board) {
+    const generation = this.previewGeneration;
     board.children.forEach((lane) => {
       lane.children.forEach((item) => {
         if (this.previewCache.has(item.id)) return;
 
         this.previewQueue.add(async () => {
+          if (generation !== this.previewGeneration) return;
           const preview = this.addChild(new BasicMarkdownRenderer(this, item.data.title));
           this.previewCache.set(item.id, preview);
           await preview.renderCapability.promise;
@@ -95,6 +97,15 @@ export class KanbanView extends TextFileView implements HoverParent {
         this.emitter.once('queueEmpty', res);
       });
     }
+  }
+
+  private previewGeneration = 0;
+
+  private clearPreviewCache() {
+    for (const preview of this.previewCache.values()) {
+      if (preview) this.removeChild(preview);
+    }
+    this.previewCache.clear();
   }
 
   validatePreviewCache(board: Board) {
@@ -249,10 +260,10 @@ export class KanbanView extends TextFileView implements HoverParent {
 
   onunload(): void {
     hideViewMenu(this);
-    super.onunload();
-
+    this.previewGeneration += 1;
     this.previewQueue.clear();
-    this.previewCache.clear();
+    this.clearPreviewCache();
+    super.onunload();
     this.emitter.emit('queueEmpty');
 
     // Remove draggables from render, as the DOM has already detached
@@ -295,8 +306,9 @@ export class KanbanView extends TextFileView implements HoverParent {
 
     if (clear) {
       this.activeEditor = null;
+      this.previewGeneration += 1;
       this.previewQueue.clear();
-      this.previewCache.clear();
+      this.clearPreviewCache();
       this.emitter.emit('queueEmpty');
     }
 

@@ -48,6 +48,7 @@ export function DragOverlay({ children }: DragOverlayProps) {
     if (!dndManager) return;
 
     let dragOriginHitbox: Hitbox = emptyHitbox;
+    let dragEndTimer = 0;
 
     const dragStart = ({
       dragEntity,
@@ -58,6 +59,7 @@ export function DragOverlay({ children }: DragOverlayProps) {
       if (!dragEntity || !dragPosition || !dragOrigin) {
         return;
       }
+      dndManager.win.clearTimeout(dragEndTimer);
       dragOriginHitbox = dragEntity.getHitbox();
       setDragEntity(dragEntity);
       setStyles(getDragOverlayStyles(dragPosition, dragOrigin, dragOriginHitbox, dragEntityMargin));
@@ -76,39 +78,45 @@ export function DragOverlay({ children }: DragOverlayProps) {
       dragPosition,
       dragEntityMargin,
     }: DragEventData) => {
-      if (primaryIntersection && dragPosition && dragOrigin) {
-        const dropHitbox = primaryIntersection.getHitbox();
-        const dropDestination = {
-          x: dropHitbox[0],
-          y: dropHitbox[1],
-        };
-        const dropDuration = getDropDuration({
-          position: dragPosition,
-          destination: dropDestination,
-        });
+      try {
+        if (primaryIntersection && dragPosition && dragOrigin) {
+          const dropHitbox = primaryIntersection.getHitbox();
+          const dropDestination = {
+            x: dropHitbox[0],
+            y: dropHitbox[1],
+          };
+          const dropDuration = getDropDuration({
+            position: dragPosition,
+            destination: dropDestination,
+          });
 
-        const transition = transitions.drop(dropDuration);
-        const transform = transforms.drop(dropDestination);
+          const transition = transitions.drop(dropDuration);
+          const transform = transforms.drop(dropDestination);
 
-        setStyles(
-          getDragOverlayStyles(
-            dragPosition,
-            dragOrigin,
-            dragOriginHitbox,
-            dragEntityMargin,
-            transition,
-            transform
-          )
-        );
+          setStyles(
+            getDragOverlayStyles(
+              dragPosition,
+              dragOrigin,
+              dragOriginHitbox,
+              dragEntityMargin,
+              transition,
+              transform
+            )
+          );
 
-        activeWindow.setTimeout(() => {
-          setDragEntity(undefined);
-          setStyles(undefined);
-        }, dropDuration);
-      } else {
-        setDragEntity(undefined);
-        setStyles(undefined);
+          dragEndTimer = dndManager.win.setTimeout(() => {
+            dragEndTimer = 0;
+            setDragEntity(undefined);
+            setStyles(undefined);
+          }, dropDuration);
+          return;
+        }
+      } catch (error) {
+        console.error('[obsidian-kanban] overlay drop animation failed', error);
       }
+
+      setDragEntity(undefined);
+      setStyles(undefined);
     };
 
     const { emitter } = dndManager.dragManager;
@@ -117,6 +125,7 @@ export function DragOverlay({ children }: DragOverlayProps) {
     emitter.on('dragEnd', dragEnd);
 
     return () => {
+      dndManager.win.clearTimeout(dragEndTimer);
       emitter.off('dragStart', dragStart);
       emitter.off('dragMove', dragMove);
       emitter.off('dragEnd', dragEnd);
@@ -135,19 +144,33 @@ export function useIsAnythingDragging() {
   const [isDragging, setIsDragging] = useState(false);
 
   useEffect(() => {
-    const onDragStart = () => setIsDragging(true);
+    let endTimer = 0;
+    const finish = () => {
+      endTimer = 0;
+      setIsDragging(false);
+    };
+    const onDragStart = () => {
+      dndManager.win.clearTimeout(endTimer);
+      setIsDragging(true);
+    };
     const onDragEnd = ({ primaryIntersection, dragPosition }: DragEventData) => {
-      const dropHitbox = primaryIntersection?.getHitbox() || [0, 0];
-      const dropDestination = {
-        x: dropHitbox[0],
-        y: dropHitbox[1],
-      };
-      const dropDuration = getDropDuration({
-        position: dragPosition || dropDestination,
-        destination: dropDestination,
-      });
+      let dropDuration = 0;
+      try {
+        const dropHitbox = primaryIntersection?.getHitbox() || [0, 0];
+        const dropDestination = {
+          x: dropHitbox[0],
+          y: dropHitbox[1],
+        };
+        dropDuration = getDropDuration({
+          position: dragPosition || dropDestination,
+          destination: dropDestination,
+        });
+      } catch (error) {
+        console.error('[obsidian-kanban] drag end timing failed', error);
+      }
 
-      activeWindow.setTimeout(() => setIsDragging(false), dropDuration);
+      dndManager.win.clearTimeout(endTimer);
+      endTimer = dndManager.win.setTimeout(finish, dropDuration);
     };
 
     const { emitter } = dndManager.dragManager;
@@ -156,6 +179,7 @@ export function useIsAnythingDragging() {
     emitter.on('dragEnd', onDragEnd);
 
     return () => {
+      dndManager.win.clearTimeout(endTimer);
       emitter.off('dragStart', onDragStart);
       emitter.off('dragEnd', onDragEnd);
     };

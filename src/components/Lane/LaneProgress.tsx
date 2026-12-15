@@ -1,4 +1,4 @@
-import { useContext } from 'preact/hooks';
+import { useContext, useMemo } from 'preact/hooks';
 import { getTaskMarkers } from 'src/helpers/taskProgress';
 import { TaskGroup, getTaskState } from 'src/helpers/taskStates';
 import { t } from 'src/lang/helpers';
@@ -21,29 +21,32 @@ const groups: {
 export function LaneProgress({ lane }: { lane: Lane }) {
   const { stateManager } = useContext(KanbanContext);
   const enabled = stateManager.useSetting('show-lane-progress');
-  stateManager.useSetting('checkbox-controller');
-  if (!enabled) return null;
-  const counts: Record<TaskGroup, number> = {
-    completed: 0,
-    inProgress: 0,
-    abandoned: 0,
-    planned: 0,
-    notStarted: 0,
-  };
-  for (const item of lane.children) {
-    const group = stateManager.isTaskComplete(item)
-      ? 'completed'
-      : getTaskState(item.data.checkChar).group;
-    counts[group]++;
-    // 子条目任务同样计入进度条。 / Nested sub-tasks count toward the progress bar too.
-    for (const task of getTaskMarkers(item.data.titleRaw)) {
-      const taskGroup = stateManager.isTaskSymbolComplete(task.symbol)
+  const controller = stateManager.useSetting('checkbox-controller');
+  const { counts, total } = useMemo(() => {
+    const counts: Record<TaskGroup, number> = {
+      completed: 0,
+      inProgress: 0,
+      abandoned: 0,
+      planned: 0,
+      notStarted: 0,
+    };
+    for (const item of lane.children) {
+      const group = stateManager.isTaskComplete(item)
         ? 'completed'
-        : getTaskState(task.symbol).group;
-      counts[taskGroup]++;
+        : getTaskState(item.data.checkChar).group;
+      counts[group]++;
+      // 子条目任务同样计入进度条。 / Nested sub-tasks count toward the progress bar too.
+      for (const task of getTaskMarkers(item.data.titleRaw)) {
+        const taskGroup = stateManager.isTaskSymbolComplete(task.symbol)
+          ? 'completed'
+          : getTaskState(task.symbol).group;
+        counts[taskGroup]++;
+      }
     }
-  }
-  const total = groups.reduce((sum, { key }) => sum + counts[key], 0);
+    const total = groups.reduce((sum, { key }) => sum + counts[key], 0);
+    return { counts, total };
+  }, [lane.children, stateManager, controller]);
+  if (!enabled) return null;
   const summary = `${groups
     .map(({ key, label }) => `${t(label)}: ${counts[key]}`)
     .join(', ')}, ${t('Total')}: ${total}`;

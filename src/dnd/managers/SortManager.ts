@@ -89,6 +89,11 @@ export class SortManager {
       return;
     }
 
+    const { win } = this.dndManager;
+    win.clearTimeout(this.dragEndTimeout);
+    win.clearTimeout(this.dragLeaveTimeout);
+    win.clearTimeout(this.dragEnterTimeout);
+
     this.setSortState(true);
     this.hitboxDimensions = getHitboxDimensions(dragOriginHitbox, dragEntityMargin);
     this.activatePlaceholder(this.hitboxDimensions, transitions.none);
@@ -215,24 +220,30 @@ export class SortManager {
           });
 
     this.dragEndTimeout = win.setTimeout(() => {
-      const dragEntityId = dragEntity.entityId.split(':::').pop();
-      const primaryIntersectionId = primaryIntersection?.entityId.split(':::').pop();
+      try {
+        const dragEntityId = dragEntity.entityId.split(':::').pop();
+        const primaryIntersectionId = primaryIntersection?.entityId.split(':::').pop();
 
-      resetDroparea();
+        resetDroparea();
 
-      if (
-        primaryIntersection &&
-        this.sortables.has(primaryIntersection.entityId) &&
-        primaryIntersectionId !== dragEntityId
-      ) {
-        this.dndManager.onDrop(dragEntity, primaryIntersection);
+        if (
+          primaryIntersection &&
+          this.sortables.has(primaryIntersection.entityId) &&
+          primaryIntersectionId !== dragEntityId
+        ) {
+          this.dndManager.onDrop(dragEntity, primaryIntersection);
+        }
+      } catch (error) {
+        console.error('[obsidian-kanban] drop handling failed', error);
+      } finally {
+        // 无论落盘回调是否抛错都要还原本地排序状态，否则卡片会卡在隐藏/位移态。
+        // Always restore local sort state even if the drop callback throws.
+        this.resetSelf({
+          maintainHidden: false,
+          shiftTransition: transitions.none,
+          placeholderTransition: transitions.none,
+        });
       }
-
-      this.resetSelf({
-        maintainHidden: false,
-        shiftTransition: transitions.none,
-        placeholderTransition: transitions.none,
-      });
     }, dropDuration);
 
     this.hitboxDimensions = emptyDimensions;

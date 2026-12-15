@@ -88,6 +88,8 @@ export class DragManager {
     this.dragEntityId = id;
     this.dragOrigin = { x: e.pageX, y: e.pageY };
     this.dragPosition = { x: e.pageX, y: e.pageY };
+    this.primaryIntersection = undefined;
+    this.scrollIntersection = undefined;
     this.dragEntity = this.hitboxEntities.get(id);
     this.dragOriginHitbox = this.dragEntity?.getHitbox();
     this.dragEntityMargin = [
@@ -128,15 +130,22 @@ export class DragManager {
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   dragEnd(e: PointerEvent) {
-    this.emitter.emit('dragEnd', this.getDragEventData());
-    this.dragEntityMargin = undefined;
-    this.dragEntity = undefined;
-    this.dragEntityId = undefined;
-    this.dragOrigin = undefined;
-    this.dragOriginHitbox = undefined;
-    this.dragPosition = undefined;
-    this.scrollIntersection = undefined;
-    this.primaryIntersection = undefined;
+    // 即使某个监听器抛错也要清空拖拽状态，避免看板永久卡住。
+    // Clear drag state even if a listener throws so the board never locks up.
+    try {
+      this.emitter.emit('dragEnd', this.getDragEventData());
+    } catch (error) {
+      console.error('[obsidian-kanban] dragEnd listener failed', error);
+    } finally {
+      this.dragEntityMargin = undefined;
+      this.dragEntity = undefined;
+      this.dragEntityId = undefined;
+      this.dragOrigin = undefined;
+      this.dragOriginHitbox = undefined;
+      this.dragPosition = undefined;
+      this.scrollIntersection = undefined;
+      this.primaryIntersection = undefined;
+    }
   }
 
   dragEndHTML(e: DragEvent, viewId: string, content: string[], isLeave?: boolean) {
@@ -205,8 +214,18 @@ export class DragManager {
       this.dragPosition
     );
 
+    // 自动滚动只按指针位置判断，避免高卡片的整张命中框一开始就压住滚动边。
+    // Auto-scroll uses the pointer point only; a tall card's full hitbox must not
+    // trigger the scroll edges as soon as dragging starts.
+    const pointerHitbox: Hitbox = [
+      this.dragPosition.x,
+      this.dragPosition.y,
+      this.dragPosition.x + 1,
+      this.dragPosition.y + 1,
+    ];
+
     const isScrolling = this.handleScrollIntersect(
-      dragHitbox,
+      pointerHitbox,
       this.dragEntity,
       scrollHitboxes,
       scrollEntities
@@ -389,11 +408,27 @@ export function useDragHandle(
 
       let isDragging = false;
       let longPressTimeout = 0;
+      let finished = false;
+
+      const cleanup = () => {
+        win.clearTimeout(longPressTimeout);
+        onMove.cancel();
+        win.removeEventListener('pointermove', onMove);
+        win.removeEventListener('pointerup', onEnd);
+        win.removeEventListener('pointercancel', onEnd);
+        win.removeEventListener('blur', onBlur);
+
+        if (isTouchEvent) {
+          win.removeEventListener('contextmenu', cancelEvent, true);
+          win.removeEventListener('touchmove', cancelEvent);
+        }
+      };
 
       if (isTouchEvent) {
         win.addEventListener('contextmenu', cancelEvent, true);
 
         longPressTimeout = win.setTimeout(() => {
+          if (finished) return;
           dndManager.dragManager.dragStart(initialEvent, droppable);
           isDragging = true;
           win.addEventListener('touchmove', cancelEvent, {
@@ -403,7 +438,7 @@ export function useDragHandle(
       }
 
       const onMove = rafThrottle(win, (e: PointerEvent) => {
-        if (e.pointerId !== pointerId) return;
+        if (finished || e.pointerId !== pointerId) return;
         if (isTouchEvent) {
           if (!isDragging) {
             if (
@@ -412,12 +447,8 @@ export function useDragHandle(
                 y: e.pageY,
               }) > 5
             ) {
-              win.clearTimeout(longPressTimeout);
-              win.removeEventListener('touchmove', cancelEvent);
-              win.removeEventListener('contextmenu', cancelEvent, true);
-              win.removeEventListener('pointermove', onMove);
-              win.removeEventListener('pointerup', onEnd);
-              win.removeEventListener('pointercancel', onEnd);
+              finished = true;
+              cleanup();
             }
           } else {
             dndManager.dragManager.dragMove(e);
@@ -439,26 +470,32 @@ export function useDragHandle(
         }
       });
 
-      const onEnd = (e: PointerEvent) => {
-        if (e.pointerId !== pointerId) return;
-        win.clearTimeout(longPressTimeout);
+      const finishDrag = (e?: PointerEvent) => {
+        if (finished) return;
+        finished = true;
+        const wasDragging = isDragging;
         isDragging = false;
-
-        dndManager.dragManager.dragEnd(e);
-
-        win.removeEventListener('pointermove', onMove);
-        win.removeEventListener('pointerup', onEnd);
-        win.removeEventListener('pointercancel', onEnd);
-
-        if (isTouchEvent) {
-          win.removeEventListener('contextmenu', cancelEvent, true);
-          win.removeEventListener('touchmove', cancelEvent);
+        cleanup();
+        // 只在确实开始拖拽后发送 dragEnd，避免普通点击污染拖拽状态。
+        // Emit dragEnd only for real drags so plain clicks cannot corrupt drag state.
+        if (wasDragging) {
+          dndManager.dragManager.dragEnd(e ?? initialEvent);
         }
       };
+
+      const onEnd = (e: PointerEvent) => {
+        if (e.pointerId !== pointerId) return;
+        finishDrag(e);
+      };
+
+      // 失去窗口焦点时可能收不到 pointerup，主动收尾避免幽灵拖拽。
+      // A pointerup outside the window may never arrive; finish on blur to avoid ghost drags.
+      const onBlur = () => finishDrag();
 
       win.addEventListener('pointermove', onMove);
       win.addEventListener('pointerup', onEnd);
       win.addEventListener('pointercancel', onEnd);
+      win.addEventListener('blur', onBlur);
     };
 
     const swallowTouchEvent = (e: TouchEvent) => {
