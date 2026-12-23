@@ -702,19 +702,8 @@ button.kanban-plugin__lane-action-add {
   }
 }
 
-.kanban-plugin__header-row {
-  display: flex;
-  align-items: center;
-  gap: inherit;
-  width: 100%;
-  min-width: 0;
-  .collapse-horizontal &, .collapse-vertical & { display: contents; }
-}
-
 .kanban-plugin__lane-header-wrapper {
   position: relative;
-  box-sizing: border-box;
-  min-height: calc(var(--kanban-header-content-height, 0px) + 17px);
   padding-block: 8px;
   padding-inline: 8px 12px;
   display: flex;
@@ -726,7 +715,6 @@ button.kanban-plugin__lane-action-add {
 
   .collapse-horizontal &,
   .collapse-vertical & {
-    min-height: 0;
     border-bottom: none;
   }
 }
@@ -2282,7 +2270,7 @@ body:not(.native-scrollbars) .kanban-plugin__scroll-container::-webkit-scrollbar
  .kb-content {overflow:auto;overscroll-behavior:contain;padding:0 10px 10px;container-type:inline-size;}
  small {color:var(--text-muted);font-size:var(--font-ui-smaller)}
  .kb-heading {
-   .kanban-plugin__header-row {flex-wrap:wrap;}
+   flex-wrap:wrap; padding-block:4px 9px;
    strong {margin-right:auto;font-size:var(--font-ui-medium)}
    button.clickable-icon {
      background: transparent;

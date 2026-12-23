@@ -12,7 +12,6 @@ import { t } from '../lang/helpers';
 import { benchmarkLabels as labels } from '../parsers/benchmark';
 import { Icon } from './Icon/Icon';
 import { CheckboxPanel } from './Item/CheckboxPanel';
-import { HeaderRow } from './Lane/HeaderRow';
 import { useLaneStyle } from './Lane/useLaneStyle';
 import { KanbanContext } from './context';
 import { c } from './helpers';
@@ -179,81 +178,79 @@ export function Benchmark({ lane, close }: { lane?: Lane; close: () => void }) {
     >
       {!lane && (
         <div className={c('lane-header-wrapper') + ' kb-heading'}>
-          <HeaderRow>
-            <strong>
-              {draft ? '统计规则' : '全板统计'} · {total}
-            </strong>
-            {draft ? (
-              <>
-                <button
-                  type="button"
-                  className="clickable-icon"
-                  aria-label="取消"
-                  onClick={() => edit(null)}
-                >
-                  <Icon name="lucide-x" />
-                </button>
-                <button
-                  type="button"
-                  className="clickable-icon kb-save"
-                  aria-label="保存统计规则"
-                  disabled={custom && !Object.keys(draft).length}
-                  onClick={() => {
-                    stateManager.setState((b) => ({
-                      ...b,
-                      data: {
-                        ...b.data,
-                        settings: {
-                          ...b.data.settings,
-                          benchmark: draft,
-                          benchmarkSort: draftSort,
-                          benchmarkOrder: draftOrder,
-                          benchmarkOnlySelected: custom,
-                        },
+          <strong>
+            {draft ? '统计规则' : '全板统计'} · {total}
+          </strong>
+          {draft ? (
+            <>
+              <button
+                type="button"
+                className="clickable-icon"
+                aria-label="取消"
+                onClick={() => edit(null)}
+              >
+                <Icon name="lucide-x" />
+              </button>
+              <button
+                type="button"
+                className="clickable-icon kb-save"
+                aria-label="保存统计规则"
+                disabled={custom && !Object.keys(draft).length}
+                onClick={() => {
+                  stateManager.setState((b) => ({
+                    ...b,
+                    data: {
+                      ...b.data,
+                      settings: {
+                        ...b.data.settings,
+                        benchmark: draft,
+                        benchmarkSort: draftSort,
+                        benchmarkOrder: draftOrder,
+                        benchmarkOnlySelected: custom,
                       },
-                    }));
-                    edit(null);
-                  }}
-                >
-                  <Icon name="lucide-check" />
-                </button>
-              </>
-            ) : (
-              <>
-                <button
-                  className="clickable-icon"
-                  type="button"
-                  aria-label={hideZero ? '显示零计数状态' : '隐藏零计数状态'}
-                  onClick={() =>
-                    stateManager.setState((b) => ({
-                      ...b,
-                      data: {
-                        ...b.data,
-                        settings: { ...b.data.settings, hideZeroCounts: !hideZero },
-                      },
-                    }))
-                  }
-                >
-                  <Icon name={hideZero ? 'lucide-eye-off' : 'lucide-eye'} />
-                </button>
-                <button
-                  className="clickable-icon"
-                  aria-label="编辑统计规则"
-                  onClick={() => {
-                    setDraftSort(sort);
-                    setDraftOrder(order);
-                    setCustom(onlySelected);
-                    edit({ ...saved });
-                  }}
-                >
-                  <Icon name="lucide-pencil" />
-                </button>
-                <button className="clickable-icon" aria-label="收起" onClick={close}>
-                  <Icon name="lucide-x" />
-                </button>
-              </>
-            )}
-          </HeaderRow>
+                    },
+                  }));
+                  edit(null);
+                }}
+              >
+                <Icon name="lucide-check" />
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                className="clickable-icon"
+                type="button"
+                aria-label={hideZero ? '显示零计数状态' : '隐藏零计数状态'}
+                onClick={() =>
+                  stateManager.setState((b) => ({
+                    ...b,
+                    data: {
+                      ...b.data,
+                      settings: { ...b.data.settings, hideZeroCounts: !hideZero },
+                    },
+                  }))
+                }
+              >
+                <Icon name={hideZero ? 'lucide-eye-off' : 'lucide-eye'} />
+              </button>
+              <button
+                className="clickable-icon"
+                aria-label="编辑统计规则"
+                onClick={() => {
+                  setDraftSort(sort);
+                  setDraftOrder(order);
+                  setCustom(onlySelected);
+                  edit({ ...saved });
+                }}
+              >
+                <Icon name="lucide-pencil" />
+              </button>
+              <button className="clickable-icon" aria-label="收起" onClick={close}>
+                <Icon name="lucide-x" />
+              </button>
+            </>
+          )}
           {summary()}
         </div>
       )}
