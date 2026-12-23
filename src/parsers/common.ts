@@ -6,6 +6,8 @@ import { Board, FileMetadata, Item } from 'src/components/types';
 import { defaultSort } from 'src/helpers/util';
 import { t } from 'src/lang/helpers';
 
+import { benchmarkToMarkdown } from './benchmark';
+
 export const frontmatterKey = 'kanban-plugin';
 
 export enum ParserFormats {
@@ -27,12 +29,13 @@ export const basicFrontmatter = ['---', '', `${frontmatterKey}: board`, '', '---
 );
 
 export function settingsToCodeblock(board: Board): string {
+  const { benchmark, benchmarkOnlySelected, ...settings } = board.data.settings;
   return [
-    '',
+    benchmarkToMarkdown(benchmark, benchmarkOnlySelected),
     '',
     '%% kanban:settings',
     '```',
-    JSON.stringify(board.data.settings),
+    JSON.stringify(settings),
     '```',
     '%%',
   ].join('\n');

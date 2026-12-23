@@ -1,3 +1,4 @@
+import {CardTools} from "./CardTools";
 import { insertBlankLine } from '@codemirror/commands';
 import { EditorSelection, Extension, Prec } from '@codemirror/state';
 import { EditorView, ViewUpdate, keymap, placeholder as placeholderExt } from '@codemirror/view';
@@ -112,6 +113,7 @@ export function MarkdownEditor({
   const internalRef = useRef<EditorView>();
 
   useEffect(() => {
+    let disposed = false;
     class Editor extends view.plugin.MarkdownEditor {
       isKanbanEditor = true;
 
@@ -146,6 +148,7 @@ export function MarkdownEditor({
                 }
 
                 evt.win.setTimeout(() => {
+                  if (disposed || view.activeEditor !== this.owner) return;
                   this.app.workspace.activeEditor = this.owner;
                   if (Platform.isMobile) {
                     this.app.mobileToolbar.update();
@@ -234,7 +237,7 @@ export function MarkdownEditor({
       });
 
       cm.dom.win.setTimeout(() => {
-        setInsertMode(cm);
+        if (!disposed) setInsertMode(cm);
       });
     }
 
@@ -247,20 +250,19 @@ export function MarkdownEditor({
     }
 
     return () => {
-      if (Platform.isMobile) {
-        cm.dom.win.removeEventListener('keyboardDidShow', onShow);
-
-        if (view.activeEditor === controller) {
-          view.activeEditor = null;
-        }
-
-        if (app.workspace.activeEditor === controller) {
-          app.workspace.activeEditor = null;
-          (app as any).mobileToolbar.update();
-          view.contentEl.removeClass('is-mobile-editing');
-        }
+      disposed = true;
+      if (Platform.isMobile) cm.dom.win.removeEventListener('keyboardDidShow', onShow);
+      if (view.activeEditor === controller) {
+        view.activeEditor = null;
+        if (Platform.isMobile) view.contentEl.removeClass('is-mobile-editing');
       }
+      if (app.workspace.activeEditor === controller) {
+        app.workspace.activeEditor = null;
+        if (Platform.isMobile) (app as any).mobileToolbar.update();
+      }
+      // 组件卸载后释放窗口监听器。 / Release CodeMirror's window listeners on unmount.
       view.plugin.removeChild(editor);
+      cm.destroy();
       internalRef.current = null;
       if (editorRef) editorRef.current = null;
     };
@@ -272,6 +274,7 @@ export function MarkdownEditor({
   return (
     <>
       <div className={classcat(cls)} ref={elRef}></div>
+      {className===c("item-input") && <CardTools editor={internalRef}/>}
       {Platform.isMobile && (
         <button
           onClick={() => onSubmit(internalRef.current)}

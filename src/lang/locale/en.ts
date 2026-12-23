@@ -34,6 +34,12 @@ const en = {
   Down: 'Down',
   Postponed: 'Postponed',
   Blocked: 'Blocked',
+  'Only show configured checkbox states': 'Only show configured checkbox states',
+  'Use states from this board’s statistics rules in the built-in picker. Without rules, show all common states.':
+    'Use states from this board’s statistics rules in the built-in picker. Without rules, show all common states.',
+  'Pending review': 'Pending review',
+  'Follow up': 'Follow up',
+  Paused: 'Paused',
   'Card status': 'Card status',
   'Checkbox controller': 'Checkbox controller',
   'Built-in status grid and external checkbox plugins are mutually exclusive.':

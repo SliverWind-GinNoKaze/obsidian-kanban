@@ -6,6 +6,7 @@ import { StateManager } from 'src/StateManager';
 import { getKanbanFormat, readFrontmatter } from 'src/helpers';
 import { getNormalizedPath } from 'src/helpers/renderMarkdown';
 
+import { migrateBenchmark, readBenchmark } from './benchmark';
 import { frontmatterKey, getLinkedPageMetadata } from './common';
 import { blockidExtension, blockidFromMarkdown } from './extensions/blockid';
 import { genericWrappedExtension, genericWrappedFromMarkdown } from './extensions/genericWrapped';
@@ -146,7 +147,14 @@ export function parseMarkdown(stateManager: StateManager, md: string) {
   const mdFrontmatter = readFrontmatter(md);
   if (!mdFrontmatter) throw new Error('Error parsing frontmatter');
   const mdSettings = extractSettingsFooter(md);
+  const { body, rules, onlySelected } = readBenchmark(md);
   const settings = { ...mdSettings };
+  if (rules) {
+    settings.benchmark = rules;
+    settings.benchmarkOnlySelected = onlySelected;
+  } else if (settings.benchmark) {
+    settings.benchmark = migrateBenchmark(settings.benchmark);
+  }
   const fileFrontmatter: Record<string, any> = {};
 
   Object.keys(mdFrontmatter).forEach((key) => {
@@ -166,7 +174,7 @@ export function parseMarkdown(stateManager: StateManager, md: string) {
   return {
     settings,
     frontmatter: fileFrontmatter,
-    ast: fromMarkdown(md, {
+    ast: fromMarkdown(body, {
       extensions: [frontmatter(['yaml']), ...getExtensions(stateManager)],
       mdastExtensions: [frontmatterFromMarkdown(['yaml']), ...getMdastExtensions(stateManager)],
     }),

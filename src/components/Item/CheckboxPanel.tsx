@@ -1,20 +1,41 @@
 import { createPortal } from 'preact/compat';
-import { useLayoutEffect, useRef } from 'preact/hooks';
-import { getTaskState, taskStates } from 'src/helpers/taskStates';
+import { useContext, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { commonStates, getTaskState } from 'src/helpers/taskStates';
 import { hideWindowMenu } from 'src/helpers/viewMenu';
 import { t } from 'src/lang/helpers';
 
 import { Icon } from '../Icon/Icon';
+import { KanbanContext } from '../context';
 import { c } from '../helpers';
 
 interface CheckboxPanelProps {
   anchor: HTMLElement;
   current: string;
+  choices?: readonly ReturnType<typeof getTaskState>[];
   onSelect: (symbol: string) => void;
   onClose: () => void;
 }
 
-export function CheckboxPanel({ anchor, current, onSelect, onClose }: CheckboxPanelProps) {
+export function CheckboxPanel({
+  anchor,
+  current,
+  onSelect,
+  onClose,
+  choices: available,
+}: CheckboxPanelProps) {
+  const { stateManager } = useContext(KanbanContext);
+  const restricted = stateManager.useSetting('configured-checkboxes-only');
+  const rules = stateManager.useSetting('benchmark');
+  // 添加标注时始终使用编辑器给出的候选项。 / The editor must still offer unconfigured states.
+  const configured = !available && restricted && rules ? Object.keys(rules) : [];
+  const choices = available ?? (configured.length ? configured.map(getTaskState) : commonStates);
+  const caption = (state: ReturnType<typeof getTaskState>) =>
+    (configured.length &&
+      (rules[state.symbol] ?? (state.symbol === 'x' ? rules.X : undefined))?.name) ||
+    t(state.label);
+  const [preview, setPreview] = useState(
+    choices.find((state) => state.symbol === getTaskState(current).symbol) ?? choices[0]
+  );
   const panelRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const panel = panelRef.current;
@@ -55,7 +76,7 @@ export function CheckboxPanel({ anchor, current, onSelect, onClose }: CheckboxPa
       doc.removeEventListener('scroll', scroll, true);
       win.removeEventListener('resize', resize);
     };
-  }, [anchor, onClose]);
+  }, [anchor, onClose, choices.length]);
 
   return createPortal(
     <div
@@ -80,8 +101,8 @@ export function CheckboxPanel({ anchor, current, onSelect, onClose }: CheckboxPa
         const delta: Record<string, number> = {
           ArrowRight: 1,
           ArrowLeft: -1,
-          ArrowDown: 6,
-          ArrowUp: -6,
+          ArrowDown: 4,
+          ArrowUp: -4,
         };
         if (event.key in delta || event.key === 'Home' || event.key === 'End') {
           event.preventDefault();
@@ -90,18 +111,19 @@ export function CheckboxPanel({ anchor, current, onSelect, onClose }: CheckboxPa
               ? 0
               : event.key === 'End'
                 ? buttons.length - 1
-                : (index + delta[event.key] + buttons.length) % buttons.length;
-          buttons[next]?.focus({ preventScroll: true });
+                : (index + (delta[event.key] % buttons.length) + buttons.length) % buttons.length;
+          buttons[next]?.focus();
         }
       }}
     >
-      {taskStates.map((state) => (
+      {choices.map((state) => (
         <button
           type="button"
           key={state.symbol}
-          aria-label={`${t(state.label)} [${state.symbol}]`}
-          title={`${t(state.label)} [${state.symbol}]`}
-          aria-pressed={getTaskState(current).symbol === state.symbol}
+          aria-label={`${caption(state)} [${state.symbol}]`}
+          onPointerEnter={() => setPreview(state)}
+          onFocus={() => setPreview(state)}
+          aria-pressed={current ? getTaskState(current).symbol === state.symbol : undefined}
           className={c(`checkbox-state-${state.group}`)}
           onClick={(event) => {
             event.stopPropagation();
@@ -110,9 +132,15 @@ export function CheckboxPanel({ anchor, current, onSelect, onClose }: CheckboxPa
             anchor.focus({ preventScroll: true });
           }}
         >
-          <Icon name={`lucide-${state.icon}`} />
+          <span aria-hidden="true">
+            <Icon name={`lucide-${state.icon}`} />
+          </span>
         </button>
       ))}
+      <div className={c('checkbox-preview')} aria-hidden="true">
+        <strong>{caption(preview)}</strong>
+        <code>[{preview.symbol}]</code>
+      </div>
     </div>,
     anchor.ownerDocument.body
   );

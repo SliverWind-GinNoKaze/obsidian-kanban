@@ -2,6 +2,12 @@
 import { Lang } from './en';
 
 const lang: Partial<Lang> = {
+  'Only show configured checkbox states': '仅显示已配置的复选框状态',
+  'Use states from this board’s statistics rules in the built-in picker. Without rules, show all common states.':
+    '内置菜单只显示「全板统计」中已添加的状态。未添加时显示全部通用状态。',
+  'Pending review': '待复核',
+  'Follow up': '待跟进',
+  Paused: '已暂停',
   'List capacity': '卡片上限',
   'Card completion': '卡片完成进度',
   'Checkbox completion': '全部 Checkbox 完成进度',

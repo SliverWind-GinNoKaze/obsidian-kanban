@@ -19,6 +19,7 @@ import { LaneSettings } from './LaneSettings';
 import { LaneLimitCounter, LaneTitle } from './LaneTitle';
 
 interface LaneHeaderProps {
+  resetStats: () => void;
   lane: Lane;
   laneIndex: number;
   bindHandle: (el: HTMLElement) => void;
@@ -88,6 +89,7 @@ export const LaneHeader = memo(function LaneHeader({
   bindHandle,
   setIsItemInputVisible,
   isCollapsed,
+  resetStats,
   toggleIsCollapsed,
 }: LaneHeaderProps) {
   const [editState, setEditState] = useState<EditState>(EditingState.cancel);
@@ -159,7 +161,21 @@ export const LaneHeader = memo(function LaneHeader({
           editState={editState}
           setEditState={setEditState}
           setIsItemInputVisible={setIsItemInputVisible}
-          settingsMenu={settingsMenu}
+          settingsMenu={() =>
+            settingsMenu().addItem((item) =>
+              item
+                .setTitle('显示本列数据')
+                .setIcon('lucide-chart-column')
+                .setChecked(!lane.data.hideStats)
+                .onClick(() => {
+                  resetStats();
+                  boardModifiers.updateLane(
+                    lanePath,
+                    update(lane, { data: { hideStats: { $set: !lane.data.hideStats } } })
+                  );
+                })
+            )
+          }
         />
         {!isCollapsed && <LaneProgress lane={lane} />}
       </div>

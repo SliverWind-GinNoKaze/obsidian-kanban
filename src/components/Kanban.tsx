@@ -15,6 +15,7 @@ import { DndScope } from '../dnd/components/Scope';
 import { getBoardModifiers } from '../helpers/boardModifiers';
 import { frontmatterKey } from '../parsers/common';
 import { ArchiveView } from './ArchiveView';
+import { Benchmark } from './Benchmark';
 import { BoardHeader } from './BoardHeader';
 import { Icon } from './Icon/Icon';
 import { Lanes } from './Lane/Lane';
@@ -50,6 +51,7 @@ function getCSSClass(frontmatter: Record<string, any>): string[] {
 
 export const Kanban = ({ view, stateManager }: KanbanProps) => {
   const boardData = stateManager.useState();
+  const [benchmark, setBenchmark] = useState(false);
   const isAnythingDragging = useIsAnythingDragging();
 
   const rootRef = useRef<HTMLDivElement>(null);
@@ -234,6 +236,12 @@ export const Kanban = ({ view, stateManager }: KanbanProps) => {
             {...html5DragHandlers}
           >
             <BoardHeader
+              benchmark={benchmark}
+              toggleBenchmark={() => {
+                setBenchmark(!benchmark);
+                if (!benchmark)
+                  rootRef.current?.querySelector('.' + c('board'))?.scrollTo({ left: 0, top: 0 });
+              }}
               archiveVisible={isArchiveVisible}
               archiveCount={boardData.data.archive.length}
             />
@@ -275,6 +283,11 @@ export const Kanban = ({ view, stateManager }: KanbanProps) => {
                 </button>
               </div>
             )}
+            {benchmark &&
+              (boardView === 'table' ||
+                (searchValue.query && !searchValue.items.size && !isArchiveVisible)) && (
+                <Benchmark close={() => setBenchmark(false)} />
+              )}
             {isArchiveVisible && boardView === 'table' ? (
               <ArchiveView items={boardData.data.archive} query={searchValue.query} />
             ) : boardView === 'table' ? (
@@ -297,6 +310,7 @@ export const Kanban = ({ view, stateManager }: KanbanProps) => {
                 triggerTypes={boardScrollTiggers}
               >
                 <div>
+                  {benchmark && <Benchmark close={() => setBenchmark(false)} />}
                   <Sortable axis={axis}>
                     <Lanes lanes={boardData.children} collapseDir={axis} />
                     <SortPlaceholder

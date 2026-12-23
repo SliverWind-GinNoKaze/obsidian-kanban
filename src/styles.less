@@ -16,6 +16,13 @@
 }
 
 .kanban-plugin__board-header {
+  container-type: inline-size;
+  button.kb-more { display:none; }
+  @container (max-width: 510px) {
+    button.kb-secondary { display:none; }
+    button.kb-more { display:flex; }
+    .kanban-plugin__board-header-title {flex-basis:0;}
+  }
   display: flex;
   flex: 0 0 auto;
   flex-wrap: wrap;
@@ -107,9 +114,12 @@ button.kanban-plugin__board-header-button {
 
 .kanban-plugin__lane-progress {
   position: absolute;
-  inset-inline: 0;
-  inset-block-end: 0;
-  block-size: 4px;
+  inset-inline: 10px;
+  inset-block-end: 3px;
+  block-size: 3px;
+  border-radius: var(--radius-s);
+  opacity: 0.65;
+  .kanban-plugin__lane-header-wrapper:hover & { opacity: 1; }
   display: flex;
   overflow: hidden;
   background: var(--background-modifier-border);
@@ -126,10 +136,13 @@ button.kanban-plugin__board-header-button {
   opacity: 0;
   pointer-events: none;
 }
-.kanban-plugin__progress-inProgress { background: var(--task-in-progress-color, var(--color-yellow)); }
+.kanban-plugin__progress-inProgress { background: var(--task-in-progress-color, var(--color-orange)); }
 .kanban-plugin__progress-abandoned { background: var(--task-abandoned-color, var(--color-red)); }
-.kanban-plugin__progress-planned { background: var(--task-planned-color, var(--color-purple)); }
-.kanban-plugin__progress-notStarted { background: var(--background-modifier-border); }
+.kanban-plugin__progress-planned { background: var(--task-planned-color, var(--color-blue)); }
+.kanban-plugin__progress-review { background: var(--task-review-color, var(--color-cyan)); }
+.kanban-plugin__progress-paused { background: var(--task-paused-color, var(--color-yellow)); }
+.kanban-plugin__progress-followUp { background: var(--task-repeat-color, var(--color-purple)); }
+.kanban-plugin__progress-notStarted { background: var(--text-faint); }
 
 .kanban-plugin__checkbox-control {
   position: relative;
@@ -165,7 +178,7 @@ input.kanban-plugin__checkbox-input {
   // Below the tooltip layer (70) and above the menu layer (65) so bubbles stay visible.
   z-index: calc(var(--layer-tooltip, 70) - 1);
   display: grid;
-  grid-template-columns: repeat(6, 32px);
+  grid-template-columns: repeat(4, 40px);
   gap: 3px;
   padding: 6px;
   max-block-size: calc(100vh - 16px);
@@ -178,22 +191,38 @@ input.kanban-plugin__checkbox-input {
     display: flex;
     align-items: center;
     justify-content: center;
-    inline-size: 32px;
-    block-size: 32px;
+    inline-size: 40px;
+    block-size: 40px;
     padding: 0;
     background: transparent;
     box-shadow: none;
     .kanban-plugin__icon { display: flex; --icon-size: 18px; }
     &[aria-pressed='true'] { background: var(--background-modifier-hover); outline: 1px solid var(--interactive-accent); }
-    &:hover { background: var(--background-modifier-hover); }
+    &:hover, &:focus-visible { background: var(--background-modifier-hover); }
+    &:focus-visible { box-shadow: inset 0 0 0 2px var(--text-normal); }
   }
 }
 
-.kanban-plugin__checkbox-state-completed { color: var(--task-completed-color, var(--color-green)); }
-.kanban-plugin__checkbox-state-inProgress { color: var(--task-in-progress-color, var(--color-yellow)); }
-.kanban-plugin__checkbox-state-abandoned { color: var(--task-abandoned-color, var(--color-red)); }
-.kanban-plugin__checkbox-state-planned { color: var(--task-planned-color, var(--color-purple)); }
-.kanban-plugin__checkbox-state-notStarted { color: var(--text-muted); }
+.kanban-plugin__checkbox-preview {
+  display: flex;
+  grid-column: 1 / -1;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid var(--background-modifier-border);
+  padding: 6px 6px 0;
+  font-size: var(--font-ui-small);
+  strong {overflow-wrap:anywhere;}
+  code { white-space: pre; color: var(--text-muted); }
+}
+
+:is(.kanban-plugin__checkbox-panel, .kanban-plugin) .kanban-plugin__checkbox-state-completed { color: var(--task-completed-color, var(--color-green)); }
+:is(.kanban-plugin__checkbox-panel, .kanban-plugin) .kanban-plugin__checkbox-state-inProgress { color: var(--task-in-progress-color, var(--color-orange)); }
+:is(.kanban-plugin__checkbox-panel, .kanban-plugin) .kanban-plugin__checkbox-state-abandoned { color: var(--task-abandoned-color, var(--color-red)); }
+:is(.kanban-plugin__checkbox-panel, .kanban-plugin) .kanban-plugin__checkbox-state-planned { color: var(--task-planned-color, var(--color-blue)); }
+:is(.kanban-plugin__checkbox-panel, .kanban-plugin) .kanban-plugin__checkbox-state-review { color: var(--task-review-color, var(--color-cyan)); }
+:is(.kanban-plugin__checkbox-panel, .kanban-plugin) .kanban-plugin__checkbox-state-paused { color: var(--task-paused-color, var(--color-yellow)); }
+:is(.kanban-plugin__checkbox-panel, .kanban-plugin) .kanban-plugin__checkbox-state-followUp { color: var(--task-repeat-color, var(--color-purple)); }
+:is(.kanban-plugin__checkbox-panel, .kanban-plugin) .kanban-plugin__checkbox-state-notStarted { color: var(--text-muted); }
 
 .kanban-plugin {
   contain: content;
@@ -1474,7 +1503,7 @@ button.kanban-plugin__cancel-action-button {
 }
 
 .modal.kanban-plugin__board-settings-modal {
-  width: var(--modal-width);
+  width: min(94vw, 1100px);
   height: var(--modal-height);
   max-height: var(--modal-max-height);
   max-width: var(--modal-max-width);
@@ -1484,8 +1513,39 @@ button.kanban-plugin__cancel-action-button {
 }
 
 .modal.kanban-plugin__board-settings-modal .modal-content {
-  padding-block: 30px;
-  padding-inline: 50px;
+  padding: 28px clamp(12px, 3vw, 36px);
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(~"min(100%, max(320px, 45%))", 1fr));
+  gap: 12px;
+  align-content: start;
+  grid-auto-rows: max-content;
+  > :not(.setting-item), > .kanban-plugin__draggable-setting-container {grid-column: 1 / -1;}
+  > br {display:none;}
+  > h3, > h4, > p {margin: 0;}
+  > h4 {padding-block-start:12px;}
+  > .setting-item {
+    min-width:0;
+    border:1px solid var(--background-modifier-border);
+    border-radius:var(--radius-m);
+    padding:14px;
+    background:var(--background-secondary);
+    gap:10px;
+    align-content:flex-start;
+    overflow-wrap:anywhere;
+    .setting-item-info {margin:0;min-width:0;max-width:none;width:auto;}
+    > .setting-item-info {flex:1 1 170px;}
+    .kanban-plugin__setting-controls-wrapper,
+    .kanban-plugin__tag-sort-input-wrapper,
+    .kanban-plugin__tag-color-input-wrapper,
+    .kanban-plugin__date-color-input-wrapper {min-width:0;gap:10px;}
+    .kanban-plugin__setting-key-input-wrapper {display:flex;gap:8px;flex-wrap:wrap;margin:0;align-items:center;}
+    .kanban-plugin__setting-key-input-wrapper > input {flex:1 1 110px;margin:0;}
+    .kanban-plugin__setting-input-wrapper {row-gap:8px;}
+    .kanban-plugin__setting-input-wrapper > div {min-width:0;}
+    .kanban-plugin__item-tags {flex-wrap:wrap;}
+    > .setting-item-control {min-width:0;max-width:100%;flex-wrap:wrap;margin-inline-start:auto;}
+    input,select,.choices {min-width:0;max-width:100%;}
+  }
   height: 100%;
   overflow-y: auto;
   overflow-x: hidden;
@@ -2122,4 +2182,121 @@ body:not(.native-scrollbars) .kanban-plugin__scroll-container::-webkit-scrollbar
   .kanban-plugin__date:hover {
     background-color: var(--date-background-color, rgba(var(--mono-rgb-100), 0.05));
   }
+}
+
+.kb-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  position: relative;
+
+  // 保留卡片滚动位置，仅用统计内容计算高度。 / Keep the card scroll position while stats determine height.
+  &.kb-open > .kanban-plugin__lane-items {
+    position: absolute;
+    inset: 0;
+    visibility: hidden;
+  }
+}
+.kanban-plugin__horizontal > div > .kb-total.kb-editing {height:100%;}
+.kb-total .kb-bench {
+  background:var(--background-secondary);
+  background:color-mix(in srgb,var(--background-secondary) 84%,transparent);
+}
+.kanban-plugin > .kb-total {max-height:45%;overflow:auto;}
+.kanban-plugin__lane button.kb-lane-title {
+  display: flex;
+  flex: none;
+  gap: 7px;
+  align-items: center;
+  width: 100%;
+  padding: 8px 12px;
+  font-size: var(--font-ui-medium);
+  color: var(--text-normal);
+  border-radius: 0;
+  border-bottom: 1px solid var(--background-modifier-border);
+  box-shadow: none;
+  strong { margin-inline-end: auto; }
+  .kanban-plugin__icon { display: flex; --icon-size: 16px; color: var(--text-muted); }
+  &:hover { background: var(--background-modifier-hover); }
+}
+.kb-overlay {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+  background: var(--background-secondary);
+}
+.kb-bench {
+ font-size:var(--font-ui-small); font-variant-numeric:tabular-nums;
+ .kb-scope {
+   display: grid;
+   gap: 6px;
+   padding-block: 4px 8px;
+   label {display: flex; gap: 7px; align-items: center; cursor: pointer;}
+   input[type="checkbox"] {margin: 0; flex: none;}
+ }
+ .kb-footer {
+   flex: none;
+   margin-top: auto;
+   padding: 8px 10px;
+   border-top: 1px solid var(--background-modifier-border);
+   button {width:100%;gap:6px;}
+   .kanban-plugin__icon {display:flex;--icon-size:16px;}
+ }
+ .kb-content {overflow:auto;overscroll-behavior:contain;padding:0 10px 10px;container-type:inline-size;}
+ small {color:var(--text-muted);font-size:var(--font-ui-smaller)}
+ .kb-heading {
+   flex-wrap: wrap;
+   strong {margin-right:auto;font-size:var(--font-ui-medium)}
+   button.clickable-icon {
+     background: transparent;
+     box-shadow: none;
+     padding: 6px;
+     &:hover {color:var(--text-normal);}
+     &:focus-visible {outline:2px solid var(--interactive-accent);}
+     &.kb-save {color:var(--text-accent);}
+   }
+   .kanban-plugin__icon {display:flex;}
+ }
+ .kb-legend .kanban-plugin__icon {--icon-size:16px;color:inherit;}
+ .kb-summary {flex:1;padding:10px 0;overflow-wrap:anywhere}
+ .kb-track {display:flex;height:7px;background:var(--background-modifier-border);border-radius:8px;overflow:hidden;margin:7px 0}
+ .kb-legend:empty { display:none; }
+ .kb-legend {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%, 118px),1fr));gap:4px 8px;span{display:flex;align-items:center;gap:4px;min-width:0;overflow-wrap:anywhere}}
+ .kb-rule {
+   display:grid;grid-template-columns:18px minmax(0,1fr) auto auto;align-items:center;
+   gap:4px 8px;padding:8px;margin-top:6px;overflow-wrap:anywhere;
+   border:1px solid var(--background-modifier-border);border-radius:var(--radius-s);
+   background:var(--background-primary);
+   > :nth-child(3){grid-row:2;grid-column:2/-1}
+   > small:empty{display:none}
+   > span:nth-child(4){color:var(--text-muted);font-size:var(--font-ui-smaller)}
+   .kanban-plugin__icon{display:flex;--icon-size:16px;color:inherit}
+   button.clickable-icon {padding:0; min-width:0; width:20px; height:26px;}
+   input[type="text"], select {
+     box-sizing: border-box;
+     width: 100%;
+     min-width: 0;
+     height: var(--input-height);
+     font-size: var(--font-ui-small);
+     border-radius: var(--input-radius, var(--radius-s));
+   }
+   input[type="text"] {padding-inline: 7px;}
+   select {max-width: 82px; padding-inline-start: 7px;}
+   > input:nth-child(3) {grid-column: 1 / -1; margin-top: 3px;}
+   b{text-align:right}
+ }
+ @container (max-width: 250px) {
+   .kb-rule {grid-template-columns:18px minmax(0,1fr) auto;}
+   .kb-rule > :nth-child(4) {grid-row:3;grid-column:2/-1;}
+ }
+}
+.kb-tools i {display:inline-block;border-radius:50%;width:9px;height:9px}
+.kb-tools {
+ border-top:1px solid var(--background-modifier-border);margin-top:6px;padding-top:4px;
+ >div{display:flex;justify-content:space-between;flex-wrap:wrap;gap:2px}
+ button {flex:1;min-width:26px;height:30px;padding:3px;background:transparent;box-shadow:none;color:var(--text-muted);font-size:var(--font-ui-smaller)}
+ button:hover{background:var(--background-modifier-hover);color:var(--text-normal)}
+ i{width:15px;height:15px}
+ .is-mobile & button {height:38px}
 }

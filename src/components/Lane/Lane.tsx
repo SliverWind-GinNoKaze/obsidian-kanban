@@ -14,12 +14,15 @@ import { Sortable, StaticSortable } from 'src/dnd/components/Sortable';
 import { useDragHandle } from 'src/dnd/managers/DragManager';
 import { frontmatterKey } from 'src/parsers/common';
 
+import { Benchmark } from '../Benchmark';
+import { Icon } from '../Icon/Icon';
 import { Items } from '../Item/Item';
 import { ItemForm } from '../Item/ItemForm';
 import { KanbanContext, SearchContext, SortContext } from '../context';
 import { c, generateInstanceId } from '../helpers';
 import { DataTypes, EditState, EditingState, Item, Lane } from '../types';
 import { LaneHeader } from './LaneHeader';
+import { useLaneStyle } from './useLaneStyle';
 
 const laneAccepts = [DataTypes.Item];
 
@@ -39,23 +42,16 @@ function DraggableLaneRaw({
   isCollapsed = false,
 }: DraggableLaneProps) {
   const [editState, setEditState] = useState<EditState>(EditingState.cancel);
+  const [expanded, setStats] = useState(false);
+  const stats = expanded && !lane.data.hideStats;
   const [isSorting, setIsSorting] = useState(false);
 
   const { stateManager, boardModifiers, view } = useContext(KanbanContext);
   const search = useContext(SearchContext);
 
-  const boardView = view.useViewState(frontmatterKey);
   const path = useNestedEntityPath(laneIndex);
-  const laneWidth = stateManager.useSetting('lane-width');
-  const fullWidth = boardView === 'list' && stateManager.useSetting('full-list-lane-width');
   const insertionMethod = stateManager.useSetting('new-card-insertion-method');
-  const laneStyles = useMemo(
-    () =>
-      !(isCollapsed && collapseDir === 'horizontal') && (fullWidth || laneWidth)
-        ? { width: fullWidth ? '100%' : `${laneWidth}px` }
-        : undefined,
-    [fullWidth, laneWidth, isCollapsed]
-  );
+  const laneStyles = useLaneStyle();
 
   const elementRef = useRef<HTMLDivElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
@@ -148,7 +144,7 @@ function DraggableLaneRaw({
             'collapse-vertical': isCollapsed && collapseDir === 'vertical',
           },
         ])}
-        style={laneStyles}
+        style={isCollapsed && collapseDir === 'horizontal' ? undefined : laneStyles}
       >
         <div
           data-count={lane.children.length}
@@ -157,6 +153,7 @@ function DraggableLaneRaw({
         >
           <CollapsedDropArea {...dropAreaProps}>
             <LaneHeader
+              resetStats={() => setStats(false)}
               bindHandle={bindHandle}
               laneIndex={laneIndex}
               lane={lane}
@@ -164,6 +161,19 @@ function DraggableLaneRaw({
               isCollapsed={isCollapsed}
               toggleIsCollapsed={toggleIsCollapsed}
             />
+
+            {!isCollapsed && !lane.data.hideStats && (
+              <button
+                type="button"
+                className="clickable-icon kb-lane-title"
+                aria-expanded={stats}
+                onClick={() => setStats(!stats)}
+              >
+                <Icon name="lucide-chart-column" />
+                <strong>本列数据</strong>
+                <Icon name={stats ? 'lucide-chevron-down' : 'lucide-chevron-right'} />
+              </button>
+            )}
 
             {!search?.query && !isCollapsed && shouldPrepend && (
               <ItemForm
@@ -182,26 +192,29 @@ function DraggableLaneRaw({
                 index={laneIndex}
                 data={lane}
               >
-                <ScrollContainer
-                  className={classcat([c('lane-items'), c('vertical')])}
-                  id={lane.id}
-                  index={laneIndex}
-                  isStatic={isStatic}
-                  triggerTypes={laneAccepts}
-                >
-                  <SortableComponent onSortChange={setIsSorting} axis="vertical">
-                    <Items
-                      items={lane.children}
-                      isStatic={isStatic}
-                      shouldMarkItemsComplete={shouldMarkItemsComplete}
-                    />
-                    <SortPlaceholder
-                      accepts={laneAccepts}
-                      index={lane.children.length}
-                      isStatic={isStatic}
-                    />
-                  </SortableComponent>
-                </ScrollContainer>
+                <div className={stats ? 'kb-body kb-open' : 'kb-body'}>
+                  <ScrollContainer
+                    className={classcat([c('lane-items'), c('vertical')])}
+                    id={lane.id}
+                    index={laneIndex}
+                    isStatic={isStatic}
+                    triggerTypes={laneAccepts}
+                  >
+                    <SortableComponent onSortChange={setIsSorting} axis="vertical">
+                      <Items
+                        items={lane.children}
+                        isStatic={isStatic}
+                        shouldMarkItemsComplete={shouldMarkItemsComplete}
+                      />
+                      <SortPlaceholder
+                        accepts={laneAccepts}
+                        index={lane.children.length}
+                        isStatic={isStatic}
+                      />
+                    </SortableComponent>
+                  </ScrollContainer>
+                  {stats && <Benchmark lane={lane} close={() => setStats(false)} />}
+                </div>
               </DroppableComponent>
             )}
 

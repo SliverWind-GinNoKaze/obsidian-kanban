@@ -50,6 +50,9 @@ const numberRegEx = /^\d+(?:\.\d+)?$/;
 export type KanbanFormat = 'basic' | 'board' | 'table' | 'list';
 
 export interface KanbanSettings {
+  hideZeroCounts?: boolean;
+  benchmarkOnlySelected?: boolean;
+  benchmark?: Record<string, {name:string; description:string; group:number}>;
   [frontmatterKey]?: KanbanFormat;
   'append-archive-date'?: boolean;
   'archive-date-format'?: string;
@@ -81,6 +84,7 @@ export interface KanbanSettings {
   'show-board-settings'?: boolean;
   'show-checkboxes'?: boolean;
   'show-lane-progress'?: boolean;
+  'configured-checkboxes-only'?: boolean;
   'checkbox-controller'?: 'builtin' | 'external';
   'show-relative-date'?: boolean;
   'show-search'?: boolean;
@@ -131,6 +135,7 @@ export const settingKeyLookup: Set<keyof KanbanSettings> = new Set([
   'show-board-settings',
   'show-checkboxes',
   'show-lane-progress',
+  'configured-checkboxes-only',
   'checkbox-controller',
   'show-relative-date',
   'show-search',
@@ -1303,6 +1308,17 @@ export class SettingsManager {
             });
           });
       });
+
+    if (local) {
+      new Setting(contentEl)
+        .setName(t('Only show configured checkbox states'))
+        .setDesc(t('Use states from this board’s statistics rules in the built-in picker. Without rules, show all common states.'))
+        .addToggle((toggle) => {
+          toggle.setValue(!!this.settings['configured-checkboxes-only']).onChange((enabled) => {
+            this.applySettingsUpdate({ 'configured-checkboxes-only': { $set: enabled } });
+          });
+        });
+    }
 
     let progressToggle: ToggleComponent;
     new Setting(contentEl)

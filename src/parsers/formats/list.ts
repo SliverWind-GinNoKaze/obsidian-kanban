@@ -227,6 +227,9 @@ export function listItemToItemData(stateManager: StateManager, md: string, item:
   return itemData;
 }
 
+// 入口偏好跟随列，不依赖标题或位置。 / Keep visibility with the lane across renames and moves.
+const hiddenStatsMarker = '<!-- kanban:hide-stats -->';
+
 function isArchiveLane(child: Content, children: Content[], currentIndex: number) {
   if (child.type !== 'heading' || toString(child, { includeImageAlt: false }) !== t('Archive')) {
     return false;
@@ -253,6 +256,8 @@ export function astToUnhydratedBoard(
       const title = getStringFromBoundary(md, headingBoundary);
 
       let shouldMarkItemsComplete = false;
+      const next = root.children[index + 1];
+      const hideStats = next?.type === 'html' && next.value.trim() === hiddenStatsMarker;
 
       const list = getNextOfType(root.children, index, 'list', (child) => {
         if (child.type === 'heading') return false;
@@ -294,6 +299,7 @@ export function astToUnhydratedBoard(
           id: generateInstanceId(),
           data: {
             ...parseLaneTitle(title),
+            hideStats,
             shouldMarkItemsComplete,
           },
         });
@@ -311,6 +317,7 @@ export function astToUnhydratedBoard(
           id: generateInstanceId(),
           data: {
             ...parseLaneTitle(title),
+            hideStats,
             shouldMarkItemsComplete,
           },
         });
@@ -411,6 +418,7 @@ function laneToMd(lane: Lane) {
 
   lines.push('');
 
+  if (lane.data.hideStats) lines.push(hiddenStatsMarker, '');
   if (lane.data.shouldMarkItemsComplete) {
     lines.push(completeString);
   }

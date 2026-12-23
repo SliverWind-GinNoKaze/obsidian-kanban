@@ -9,10 +9,14 @@ import { KanbanContext } from './context';
 import { c } from './helpers';
 
 export function BoardHeader({
+  benchmark,
+  toggleBenchmark,
   archiveVisible,
   archiveCount,
 }: {
   archiveVisible: boolean;
+  benchmark: boolean;
+  toggleBenchmark: () => void;
   archiveCount: number;
 }) {
   const { view, stateManager } = useContext(KanbanContext);
@@ -24,6 +28,13 @@ export function BoardHeader({
   const showList = stateManager.useSetting('show-add-list');
 
   const actions = [
+    {
+      show: true,
+      icon: 'lucide-pie-chart',
+      label: '全板统计',
+      pressed: benchmark,
+      action: toggleBenchmark,
+    },
     {
       show: true,
       icon: archiveViewIcon,
@@ -45,6 +56,7 @@ export function BoardHeader({
         toggleViewMenu(view, event, () => view.addViewMenuItems(new Menu())),
     },
     {
+      primary: true,
       show: showSearch,
       icon: 'lucide-search',
       label: t('Search...'),
@@ -69,6 +81,7 @@ export function BoardHeader({
       },
     },
     {
+      primary: true,
       show: showList,
       icon: 'lucide-plus',
       label: t('Add a list'),
@@ -93,7 +106,7 @@ export function BoardHeader({
             <button
               key={action.icon}
               type="button"
-              className={`${c('board-header-button')} ${c('ignore-click-outside')} clickable-icon`}
+              className={`${action.primary ? '' : 'kb-secondary'} ${c('board-header-button')} ${c('ignore-click-outside')} clickable-icon`}
               aria-label={action.label}
               aria-pressed={action.pressed}
               onClick={action.action}
@@ -101,6 +114,31 @@ export function BoardHeader({
               <Icon name={action.icon} />
             </button>
           ))}
+        <button
+          type="button"
+          aria-label="更多"
+          aria-haspopup="menu"
+          aria-expanded="false"
+          className={
+            c('board-header-button') + ' ' + c('ignore-click-outside') + ' kb-more clickable-icon'
+          }
+          onClick={(event) =>
+            toggleViewMenu(view, event, () => {
+              const menu = new Menu();
+              for (const action of actions) {
+                if (!action.show || action.primary) continue;
+                menu.addItem((item) => {
+                  item.setTitle(action.label).setIcon(action.icon);
+                  if (action.pressed !== undefined) item.setChecked(action.pressed);
+                  item.onClick(() => action.action(event));
+                });
+              }
+              return menu;
+            })
+          }
+        >
+          <Icon name="lucide-more-vertical" />
+        </button>
       </div>
     </div>
   );

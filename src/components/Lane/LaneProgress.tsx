@@ -1,35 +1,21 @@
 import { useContext, useMemo } from 'preact/hooks';
 import { getTaskMarkers } from 'src/helpers/taskProgress';
-import { TaskGroup, getTaskState } from 'src/helpers/taskStates';
+import { commonStates, getTaskState } from 'src/helpers/taskStates';
 import { t } from 'src/lang/helpers';
 
 import { KanbanContext } from '../context';
 import { c } from '../helpers';
 import { Lane } from '../types';
 
-const groups: {
-  key: TaskGroup;
-  label: 'Completed' | 'In progress' | 'Abandoned' | 'Planned' | 'Not started';
-}[] = [
-  { key: 'completed', label: 'Completed' },
-  { key: 'inProgress', label: 'In progress' },
-  { key: 'abandoned', label: 'Abandoned' },
-  { key: 'planned', label: 'Planned' },
-  { key: 'notStarted', label: 'Not started' },
-];
+const groups = commonStates.map(({ group, label }) => ({ key: group, label }));
 
 export function LaneProgress({ lane }: { lane: Lane }) {
   const { stateManager } = useContext(KanbanContext);
   const enabled = stateManager.useSetting('show-lane-progress');
   const controller = stateManager.useSetting('checkbox-controller');
   const { counts, total } = useMemo(() => {
-    const counts: Record<TaskGroup, number> = {
-      completed: 0,
-      inProgress: 0,
-      abandoned: 0,
-      planned: 0,
-      notStarted: 0,
-    };
+    const counts: Record<string, number> = {};
+    for (const { key } of groups) counts[key] = 0;
     for (const item of lane.children) {
       const group = stateManager.isTaskComplete(item)
         ? 'completed'

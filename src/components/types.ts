@@ -14,6 +14,7 @@ export enum LaneSort {
 }
 
 export interface LaneData {
+  hideStats?: boolean;
   shouldMarkItemsComplete?: boolean;
   title: string;
   maxItems?: number;

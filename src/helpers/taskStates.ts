@@ -1,13 +1,28 @@
-export type TaskGroup = 'completed' | 'inProgress' | 'abandoned' | 'planned' | 'notStarted';
+export type TaskGroup =
+  | 'completed'
+  | 'inProgress'
+  | 'abandoned'
+  | 'planned'
+  | 'notStarted'
+  | 'followUp'
+  | 'paused'
+  | 'review';
 
 // 内置状态目录同时驱动菜单、复选框与进度条。 / One catalog drives the menu, checkbox and progress.
-export const taskStates = [
-  { symbol: ' ', label: 'To do', icon: 'square', group: 'notStarted' },
+export const commonStates = [
+  { symbol: ' ', label: 'Not started', icon: 'square', group: 'notStarted' },
+  { symbol: '>', label: 'Scheduled', icon: 'square-arrow-right', group: 'planned' },
   { symbol: '/', label: 'In progress', icon: 'square-dashed', group: 'inProgress' },
   { symbol: 'x', label: 'Completed', icon: 'square-check', group: 'completed' },
+  { symbol: 'r', label: 'Follow up', icon: 'repeat', group: 'followUp' },
+  { symbol: 'v', label: 'Pending review', icon: 'clipboard-list', group: 'review' },
+  { symbol: '~', label: 'Paused', icon: 'pause', group: 'paused' },
   { symbol: '-', label: 'Cancelled', icon: 'square-x', group: 'abandoned' },
-  { symbol: '>', label: 'Scheduled', icon: 'calendar', group: 'planned' },
-  { symbol: '<', label: 'Rescheduled', icon: 'calendar-clock', group: 'planned' },
+] as const;
+
+export const taskStates = [
+  ...commonStates,
+  { symbol: '<', label: 'Rescheduled', icon: 'square-arrow-left', group: 'planned' },
   { symbol: '?', label: 'Question', icon: 'circle-help', group: 'notStarted' },
   { symbol: '!', label: 'Important', icon: 'circle-alert', group: 'notStarted' },
   { symbol: '*', label: 'Star', icon: 'star', group: 'inProgress' },
@@ -24,16 +39,17 @@ export const taskStates = [
   { symbol: 'w', label: 'Win', icon: 'trophy', group: 'notStarted' },
   { symbol: 'u', label: 'Up', icon: 'arrow-up', group: 'notStarted' },
   { symbol: 'd', label: 'Down', icon: 'arrow-down', group: 'notStarted' },
-  { symbol: '~', label: 'Postponed', icon: 'pause', group: 'inProgress' },
-  { symbol: '#', label: 'Blocked', icon: 'ban', group: 'inProgress' },
+  { symbol: '#', label: 'Blocked', icon: 'ban', group: 'paused' },
 ] as const;
 
 export function getTaskState(symbol: string) {
   return (
-    taskStates.find((state) => state.symbol === symbol) ??
-    (symbol === 'X'
-      ? taskStates[2]
-      : { symbol, label: 'To do' as const, icon: 'square', group: 'notStarted' as const })
+    taskStates.find((state) => state.symbol === (symbol === 'X' ? 'x' : symbol)) ?? {
+      symbol,
+      label: 'Not started' as const,
+      icon: 'square',
+      group: 'notStarted' as const,
+    }
   );
 }
 
