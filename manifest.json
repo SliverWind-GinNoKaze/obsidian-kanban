@@ -1,11 +1,11 @@
 {
-	"id": "obsidian-kanban",
-	"name": "Kanban",
-	"version": "2.0.59",
+	"id": "better-kanban",
+	"name": "Better Kanban",
+	"version": "2.0.60",
 	"minAppVersion": "1.0.0",
-	"description": "Create markdown-backed Kanban boards in Obsidian.",
-	"author": "mgmeyers",
-	"authorUrl": "https://github.com/mgmeyers/obsidian-kanban",
-	"helpUrl": "https://publish.obsidian.md/kanban/Obsidian+Kanban+Plugin",
+	"description": "Organize Markdown cards, track nested tasks, and compare progress across lists with custom checkbox states.",
+	"author": "SliverWind-GinNoKaze",
+	"authorUrl": "https://github.com/SliverWind-GinNoKaze",
+	"helpUrl": "https://github.com/SliverWind-GinNoKaze/obsidian-kanban#readme",
 	"isDesktopOnly": false
 }
