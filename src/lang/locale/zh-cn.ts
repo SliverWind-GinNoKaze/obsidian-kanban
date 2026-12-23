@@ -2,9 +2,11 @@
 import { Lang } from './en';
 
 const lang: Partial<Lang> = {
-  'Only show configured checkbox states': '仅显示已配置的复选框状态',
-  'Use states from this board’s statistics rules in the built-in picker. Without rules, show all common states.':
-    '内置菜单只显示「全板统计」中已添加的状态。未添加时显示全部通用状态。',
+  'Checkbox menu': '复选框候选菜单',
+  'Common eight': '通用八项',
+  'Configured only': '仅已配置',
+  'All built-in states': '全部内置',
+  'Choose all built-in states to include unconfigured markers. Configured only falls back to the common eight when no rules exist.': '选择「全部内置」可使用未配置统计规则的状态。「仅已配置」在没有规则时显示通用八项。',
   'Pending review': '待复核',
   'Follow up': '待跟进',
   Paused: '已暂停',

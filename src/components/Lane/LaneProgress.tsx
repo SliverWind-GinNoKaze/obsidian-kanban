@@ -1,13 +1,11 @@
 import { useContext, useMemo } from 'preact/hooks';
 import { getTaskMarkers } from 'src/helpers/taskProgress';
-import { commonStates, getTaskState } from 'src/helpers/taskStates';
+import { getTaskState, progressSegments as groups } from 'src/helpers/taskStates';
 import { t } from 'src/lang/helpers';
 
 import { KanbanContext } from '../context';
 import { c } from '../helpers';
 import { Lane } from '../types';
-
-const groups = commonStates.map(({ group, label }) => ({ key: group, label }));
 
 export function LaneProgress({ lane }: { lane: Lane }) {
   const { stateManager } = useContext(KanbanContext);

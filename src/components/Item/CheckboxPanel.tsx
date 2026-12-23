@@ -1,6 +1,6 @@
 import { createPortal } from 'preact/compat';
 import { useContext, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { commonStates, getTaskState } from 'src/helpers/taskStates';
+import { commonStates, getTaskState, taskStates } from 'src/helpers/taskStates';
 import { hideWindowMenu } from 'src/helpers/viewMenu';
 import { t } from 'src/lang/helpers';
 
@@ -24,13 +24,17 @@ export function CheckboxPanel({
   choices: available,
 }: CheckboxPanelProps) {
   const { stateManager } = useContext(KanbanContext);
-  const restricted = stateManager.useSetting('configured-checkboxes-only');
+  const legacy = stateManager.useSetting('configured-checkboxes-only');
+  const mode = stateManager.useSetting('checkbox-options') ?? (legacy ? 'configured' : 'common');
   const rules = stateManager.useSetting('benchmark');
   // 添加标注时始终使用编辑器给出的候选项。 / The editor must still offer unconfigured states.
-  const configured = !available && restricted && rules ? Object.keys(rules) : [];
-  const choices = available ?? (configured.length ? configured.map(getTaskState) : commonStates);
+  const configured = !available && mode === 'configured' && rules ? Object.keys(rules) : [];
+  const choices =
+    available ??
+    (configured.length ? configured.map(getTaskState) : mode === 'all' ? taskStates : commonStates);
   const caption = (state: ReturnType<typeof getTaskState>) =>
-    (configured.length &&
+    (!available &&
+      rules &&
       (rules[state.symbol] ?? (state.symbol === 'x' ? rules.X : undefined))?.name) ||
     t(state.label);
   const [preview, setPreview] = useState(

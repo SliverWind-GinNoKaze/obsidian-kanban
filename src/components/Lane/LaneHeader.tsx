@@ -13,6 +13,7 @@ import { Icon } from '../Icon/Icon';
 import { KanbanContext } from '../context';
 import { c } from '../helpers';
 import { EditState, EditingState, Lane, isEditing } from '../types';
+import { HeaderRow } from './HeaderRow';
 import { ConfirmAction, useSettingsMenu } from './LaneMenu';
 import { LaneProgress } from './LaneProgress';
 import { LaneSettings } from './LaneSettings';
@@ -138,45 +139,47 @@ export const LaneHeader = memo(function LaneHeader({
         onDblClick={onDoubleClick}
         className={c('lane-header-wrapper')}
       >
-        <div className={c('lane-grip')} ref={bindHandle}>
-          <GripIcon />
-        </div>
+        <HeaderRow>
+          <div className={c('lane-grip')} ref={bindHandle}>
+            <GripIcon />
+          </div>
 
-        <div onClick={toggleIsCollapsed} className={c('lane-collapse')}>
-          <Icon name="chevron-down" />
-        </div>
+          <div onClick={toggleIsCollapsed} className={c('lane-collapse')}>
+            <Icon name="chevron-down" />
+          </div>
 
-        <LaneTitle
-          id={lane.id}
-          editState={editState}
-          maxItems={lane.data.maxItems}
-          onChange={onLaneTitleChange}
-          setEditState={setEditState}
-          title={lane.data.title}
-        />
+          <LaneTitle
+            id={lane.id}
+            editState={editState}
+            maxItems={lane.data.maxItems}
+            onChange={onLaneTitleChange}
+            setEditState={setEditState}
+            title={lane.data.title}
+          />
 
-        <LaneLimitCounter editState={editState} lane={lane} />
+          <LaneLimitCounter editState={editState} lane={lane} />
 
-        <LaneButtons
-          editState={editState}
-          setEditState={setEditState}
-          setIsItemInputVisible={setIsItemInputVisible}
-          settingsMenu={() =>
-            settingsMenu().addItem((item) =>
-              item
-                .setTitle('显示本列数据')
-                .setIcon('lucide-chart-column')
-                .setChecked(!lane.data.hideStats)
-                .onClick(() => {
-                  resetStats();
-                  boardModifiers.updateLane(
-                    lanePath,
-                    update(lane, { data: { hideStats: { $set: !lane.data.hideStats } } })
-                  );
-                })
-            )
-          }
-        />
+          <LaneButtons
+            editState={editState}
+            setEditState={setEditState}
+            setIsItemInputVisible={setIsItemInputVisible}
+            settingsMenu={() =>
+              settingsMenu().addItem((item) =>
+                item
+                  .setTitle('显示本列数据')
+                  .setIcon('lucide-chart-column')
+                  .setChecked(!lane.data.hideStats)
+                  .onClick(() => {
+                    resetStats();
+                    boardModifiers.updateLane(
+                      lanePath,
+                      update(lane, { data: { hideStats: { $set: !lane.data.hideStats } } })
+                    );
+                  })
+              )
+            }
+          />
+        </HeaderRow>
         {!isCollapsed && <LaneProgress lane={lane} />}
       </div>
 

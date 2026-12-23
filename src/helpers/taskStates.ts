@@ -20,6 +20,14 @@ export const commonStates = [
   { symbol: '-', label: 'Cancelled', icon: 'square-x', group: 'abandoned' },
 ] as const;
 
+// 进度条固定从完成到未开始，保留标注的分组索引。 / Keep stored group indices independent of bar order.
+const barOrder: TaskGroup[] = [
+  'completed', 'review', 'followUp', 'inProgress', 'planned', 'paused', 'abandoned', 'notStarted',
+];
+export const progressSegments = commonStates
+  .map(({ group, label }, index) => ({ key: group, label, index }))
+  .sort((a, b) => barOrder.indexOf(a.key) - barOrder.indexOf(b.key));
+
 export const taskStates = [
   ...commonStates,
   { symbol: '<', label: 'Rescheduled', icon: 'square-arrow-left', group: 'planned' },

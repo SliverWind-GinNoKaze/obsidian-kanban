@@ -51,6 +51,8 @@ export type KanbanFormat = 'basic' | 'board' | 'table' | 'list';
 
 export interface KanbanSettings {
   hideZeroCounts?: boolean;
+  benchmarkSort?: 'progress' | 'asc' | 'desc' | 'custom';
+  benchmarkOrder?: string[];
   benchmarkOnlySelected?: boolean;
   benchmark?: Record<string, {name:string; description:string; group:number}>;
   [frontmatterKey]?: KanbanFormat;
@@ -85,6 +87,7 @@ export interface KanbanSettings {
   'show-checkboxes'?: boolean;
   'show-lane-progress'?: boolean;
   'configured-checkboxes-only'?: boolean;
+  'checkbox-options'?: 'common' | 'configured' | 'all';
   'checkbox-controller'?: 'builtin' | 'external';
   'show-relative-date'?: boolean;
   'show-search'?: boolean;
@@ -136,6 +139,7 @@ export const settingKeyLookup: Set<keyof KanbanSettings> = new Set([
   'show-checkboxes',
   'show-lane-progress',
   'configured-checkboxes-only',
+  'checkbox-options',
   'checkbox-controller',
   'show-relative-date',
   'show-search',
@@ -1311,12 +1315,22 @@ export class SettingsManager {
 
     if (local) {
       new Setting(contentEl)
-        .setName(t('Only show configured checkbox states'))
-        .setDesc(t('Use states from this board’s statistics rules in the built-in picker. Without rules, show all common states.'))
-        .addToggle((toggle) => {
-          toggle.setValue(!!this.settings['configured-checkboxes-only']).onChange((enabled) => {
-            this.applySettingsUpdate({ 'configured-checkboxes-only': { $set: enabled } });
-          });
+        .setName(t('Checkbox menu'))
+        .setDesc(t('Choose all built-in states to include unconfigured markers. Configured only falls back to the common eight when no rules exist.'))
+        .addDropdown((dropdown) => {
+          const fallback = this.settings['configured-checkboxes-only'] ? 'configured' : 'common';
+          dropdown
+            .addOption('common', t('Common eight'))
+            .addOption('configured', t('Configured only'))
+            .addOption('all', t('All built-in states'))
+            .setValue(this.settings['checkbox-options'] ?? fallback)
+            .onChange((value) => {
+              if (value !== 'common' && value !== 'configured' && value !== 'all') return;
+              this.applySettingsUpdate({
+                $unset: ['configured-checkboxes-only'],
+                'checkbox-options': { $set: value },
+              });
+            });
         });
     }
 
