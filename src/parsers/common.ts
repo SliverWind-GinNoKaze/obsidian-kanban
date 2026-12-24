@@ -1,4 +1,5 @@
-import { App, TFile, TagCache, moment } from 'obsidian';
+import { App, TFile, TagCache } from 'obsidian';
+import { moment } from 'src/helpers/moment';
 import { KanbanSettings } from 'src/Settings';
 import { StateManager } from 'src/StateManager';
 import { anyToString } from 'src/components/Item/MetadataTable';

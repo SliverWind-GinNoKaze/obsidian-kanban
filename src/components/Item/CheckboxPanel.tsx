@@ -1,4 +1,4 @@
-import { createPortal } from 'preact/compat';
+import { Fragment, createPortal } from 'preact/compat';
 import { useContext, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { commonStates, getTaskState, taskStates } from 'src/helpers/taskStates';
 import { hideWindowMenu } from 'src/helpers/viewMenu';
@@ -25,13 +25,37 @@ export function CheckboxPanel({
 }: CheckboxPanelProps) {
   const { stateManager } = useContext(KanbanContext);
   const legacy = stateManager.useSetting('configured-checkboxes-only');
-  const mode = stateManager.useSetting('checkbox-options') ?? (legacy ? 'configured' : 'common');
+  // 默认展示全部状态，已配置规则时再分组。 / Show every state by default; split groups when rules exist.
+  const mode = stateManager.useSetting('checkbox-options') ?? (legacy ? 'configured' : 'all');
   const rules = stateManager.useSetting('benchmark');
+  const ruleSymbols = !available && rules ? Object.keys(rules) : [];
   // 添加标注时始终使用编辑器给出的候选项。 / The editor must still offer unconfigured states.
-  const configured = !available && mode === 'configured' && rules ? Object.keys(rules) : [];
-  const choices =
-    available ??
-    (configured.length ? configured.map(getTaskState) : mode === 'all' ? taskStates : commonStates);
+  const configured = mode === 'configured' ? ruleSymbols : [];
+  const configuredChoices = Array.from(
+    new Map(ruleSymbols.map((symbol) => {
+      const state = getTaskState(symbol);
+      return [state.symbol, state] as const;
+    })).values()
+  );
+  let choices: readonly ReturnType<typeof getTaskState>[];
+  if (available) {
+    choices = available;
+  } else if (mode === 'common' || (mode === 'configured' && !configured.length)) {
+    choices = commonStates;
+  } else if (mode === 'configured') {
+    choices = configured.map(getTaskState);
+  } else if (ruleSymbols.length) {
+    const configuredSet = new Set(configuredChoices.map((state) => state.symbol));
+    const unconfigured = taskStates.filter((state) => !configuredSet.has(state.symbol));
+    choices = [...configuredChoices, ...unconfigured];
+  } else {
+    choices = taskStates;
+  }
+  // 仅默认“全部”模式且确有未配置项时插入分隔线。 / Insert a separator only when both groups are present.
+  const splitAt =
+    !available && mode === 'all' && ruleSymbols.length && configuredChoices.length < choices.length
+      ? configuredChoices.length
+      : -1;
   const caption = (state: ReturnType<typeof getTaskState>) =>
     (!available &&
       rules &&
@@ -120,26 +144,30 @@ export function CheckboxPanel({
         }
       }}
     >
-      {choices.map((state) => (
-        <button
-          type="button"
-          key={state.symbol}
-          aria-label={`${caption(state)} [${state.symbol}]`}
-          onPointerEnter={() => setPreview(state)}
-          onFocus={() => setPreview(state)}
-          aria-pressed={current ? getTaskState(current).symbol === state.symbol : undefined}
-          className={c(`checkbox-state-${state.group}`)}
-          onClick={(event) => {
-            event.stopPropagation();
-            onSelect(state.symbol);
-            onClose();
-            anchor.focus({ preventScroll: true });
-          }}
-        >
-          <span aria-hidden="true">
-            <Icon name={`lucide-${state.icon}`} />
-          </span>
-        </button>
+      {choices.map((state, index) => (
+        <Fragment key={state.symbol}>
+          {index === splitAt && (
+            <span className={c('checkbox-divider')} role="separator" />
+          )}
+          <button
+            type="button"
+            aria-label={`${caption(state)} [${state.symbol}]`}
+            onPointerEnter={() => setPreview(state)}
+            onFocus={() => setPreview(state)}
+            aria-pressed={current ? getTaskState(current).symbol === state.symbol : undefined}
+            className={c(`checkbox-state-${state.group}`)}
+            onClick={(event) => {
+              event.stopPropagation();
+              onSelect(state.symbol);
+              onClose();
+              anchor.focus({ preventScroll: true });
+            }}
+          >
+            <span aria-hidden="true">
+              <Icon name={`lucide-${state.icon}`} />
+            </span>
+          </button>
+        </Fragment>
       ))}
       <div className={c('checkbox-preview')} aria-hidden="true">
         <strong>{caption(preview)}</strong>

@@ -53,6 +53,18 @@ export function useItemMenu({
           .onClick(() => setEditState(coordinates));
       });
 
+      menu.addItem((i) => {
+        i.setIcon('lucide-gauge')
+          .setTitle('不计进度')
+          .setChecked(!!item.data.skipProgress)
+          .onClick(() =>
+            boardModifiers.updateItem(
+              path,
+              update(item, { data: { skipProgress: { $set: !item.data.skipProgress } } })
+            )
+          );
+      });
+
       menu
         .addItem((i) => {
           i.setIcon('lucide-file-plus-2')

@@ -4,7 +4,7 @@ const { compare } = new Intl.Collator(undefined, {
   numeric: true,
 });
 
-export const defaultSort = compare;
+export const defaultSort = (a: string, b: string) => compare(a, b);
 
 export class PromiseCapability<T = void> {
   promise: Promise<T>;

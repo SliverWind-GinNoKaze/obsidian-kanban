@@ -48,6 +48,8 @@ export function getLaneCompletion(lane: Lane, isComplete: (symbol: string) => bo
   let checkboxesDone = 0;
   let checkboxesTotal = lane.children.length;
   for (const item of lane.children) {
+    // 不计进度的卡片不参与完成度统计。 / Cards marked out of progress do not count toward completion.
+    if (item.data.skipProgress) continue;
     if (isComplete(item.data.checkChar)) {
       cardsDone++;
       checkboxesDone++;

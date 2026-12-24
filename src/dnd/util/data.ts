@@ -1,18 +1,21 @@
 import merge from 'deepmerge';
 import update, { Spec } from 'immutability-helper';
-import { isPlainObject } from 'is-plain-object';
+import { isPlainObject } from '../../helpers/plainObject';
 
 import { Nestable, Path } from '../types';
 import { SiblingDirection, getSiblingDirection } from './path';
 
-export function getEntityFromPath(root: Nestable, path: Path): Nestable {
+export function getEntityFromPath<T extends Nestable = Nestable>(
+  root: Nestable,
+  path: Path
+): T {
   const step = path.length ? path[0] : null;
 
   if (step !== null && root.children && root.children[step]) {
-    return getEntityFromPath(root.children[step] as Nestable, path.slice(1));
+    return getEntityFromPath<T>(root.children[step] as Nestable, path.slice(1));
   }
 
-  return root;
+  return root as T;
 }
 
 export function buildUpdateMutation(path: Path, mutation: Spec<Nestable>) {
@@ -23,7 +26,7 @@ export function buildUpdateMutation(path: Path, mutation: Spec<Nestable>) {
       children: {
         [path[i]]: pathedMutation,
       },
-    };
+    } as Spec<Nestable>;
   }
 
   return pathedMutation;
@@ -37,7 +40,7 @@ export function buildUpdateParentMutation(path: Path, mutation: Spec<Nestable>) 
       children: {
         [path[i]]: pathedMutation,
       },
-    };
+    } as Spec<Nestable>;
   }
 
   return pathedMutation;
@@ -80,13 +83,13 @@ export function buildPrependMutation(destination: Path, entities: Nestable[]) {
   });
 }
 
-export function moveEntity(
-  root: Nestable,
+export function moveEntity<T extends Nestable>(
+  root: T,
   source: Path,
   destination: Path,
   transform?: (entity: Nestable) => Nestable | Nestable[],
   replace?: (entity: Nestable) => Nestable
-) {
+): T {
   const entity = transform
     ? transform(getEntityFromPath(root, source))
     : getEntityFromPath(root, source);
@@ -108,31 +111,51 @@ export function moveEntity(
     },
   });
 
-  const newBoard = update(root, mutation);
+  const newBoard = update(root as Nestable, mutation) as T;
 
   return newBoard;
 }
 
-export function removeEntity(root: Nestable, target: Path, replacement?: Nestable) {
-  return update(root, buildRemoveMutation(target, replacement));
+export function removeEntity<T extends Nestable>(root: T, target: Path, replacement?: Nestable): T {
+  return update(root as Nestable, buildRemoveMutation(target, replacement)) as T;
 }
 
-export function insertEntity(root: Nestable, destination: Path, entities: Nestable[]) {
-  return update(root, buildInsertMutation(destination, entities));
+export function insertEntity<T extends Nestable>(
+  root: T,
+  destination: Path,
+  entities: Nestable[]
+): T {
+  return update(root as Nestable, buildInsertMutation(destination, entities)) as T;
 }
 
-export function appendEntities(root: Nestable, destination: Path, entities: Nestable[]) {
-  return update(root, buildAppendMutation(destination, entities));
+export function appendEntities<T extends Nestable>(
+  root: T,
+  destination: Path,
+  entities: Nestable[]
+): T {
+  return update(root as Nestable, buildAppendMutation(destination, entities)) as T;
 }
 
-export function prependEntities(root: Nestable, destination: Path, entities: Nestable[]) {
-  return update(root, buildPrependMutation(destination, entities));
+export function prependEntities<T extends Nestable>(
+  root: T,
+  destination: Path,
+  entities: Nestable[]
+): T {
+  return update(root as Nestable, buildPrependMutation(destination, entities)) as T;
 }
 
-export function updateEntity(root: Nestable, path: Path, mutation: Spec<Nestable>) {
-  return update(root, buildUpdateMutation(path, mutation));
+export function updateEntity<T extends Nestable>(
+  root: T,
+  path: Path,
+  mutation: Spec<Nestable>
+): T {
+  return update(root as Nestable, buildUpdateMutation(path, mutation)) as T;
 }
 
-export function updateParentEntity(root: Nestable, path: Path, mutation: Spec<Nestable>) {
-  return update(root, buildUpdateParentMutation(path, mutation));
+export function updateParentEntity<T extends Nestable>(
+  root: T,
+  path: Path,
+  mutation: Spec<Nestable>
+): T {
+  return update(root as Nestable, buildUpdateParentMutation(path, mutation)) as T;
 }

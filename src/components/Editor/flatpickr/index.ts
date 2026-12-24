@@ -28,6 +28,7 @@ import {
 } from './utils/dates';
 import {
   clearNode,
+  createDocumentFragment,
   createElement,
   createNumberInput,
   findParent,
@@ -499,7 +500,7 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
   }
 
   function build() {
-    const fragment = win.document.createDocumentFragment();
+    const fragment = createDocumentFragment(win.document);
     self.calendarContainer = createElement<HTMLDivElement>(
       win.document,
       'div',
@@ -733,7 +734,7 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
     const prevMonthDays = self.utils.getDaysInMonth((month - 1 + 12) % 12, year);
 
     const daysInMonth = self.utils.getDaysInMonth(month, year),
-      days = win.document.createDocumentFragment(),
+      days = createDocumentFragment(win.document),
       isMultiMonth = self.config.showMonths > 1,
       prevMonthDayClass = isMultiMonth ? 'prevMonthDay hidden' : 'prevMonthDay',
       nextMonthDayClass = isMultiMonth ? 'nextMonthDay hidden' : 'nextMonthDay';
@@ -794,7 +795,7 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
     // TODO: week numbers for each month
     if (self.weekNumbers) clearNode(self.weekNumbers);
 
-    const frag = self.element.doc.createDocumentFragment();
+    const frag = createDocumentFragment(self.element.doc);
 
     for (let i = 0; i < self.config.showMonths; i++) {
       const d = new Date(self.currentYear, self.currentMonth, 1);
@@ -857,7 +858,7 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
 
   function buildMonth() {
     const container = createElement(win.document, 'div', 'flatpickr-month');
-    const monthNavFragment = win.document.createDocumentFragment();
+    const monthNavFragment = createDocumentFragment(win.document);
 
     let monthElement;
 
@@ -1280,7 +1281,7 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
     ).forEach((k) => {
       try {
         delete self[k];
-      } catch (_) {
+      } catch {
         //
       }
     });
@@ -2132,12 +2133,13 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
         if (CALLBACKS[key] !== undefined) (CALLBACKS[key] as Array<() => void>).forEach((x) => x());
       }
     } else {
-      Object.assign(self.config, { [option as K]: value });
+      const key = option as unknown as keyof Options;
+      Object.assign(self.config, { [key]: value });
 
-      if (CALLBACKS[option as K] !== undefined)
-        (CALLBACKS[option as K] as Array<() => void>).forEach((x) => x());
-      else if (HOOKS.indexOf(option as HookKey) > -1)
-        self.config[option as HookKey] = arrayify(value as Hook | Hook[]);
+      if (CALLBACKS[key] !== undefined)
+        (CALLBACKS[key] as Array<() => void>).forEach((x) => x());
+      else if (HOOKS.indexOf(key as HookKey) > -1)
+        self.config[key as HookKey] = arrayify(value as Hook | Hook[]);
     }
 
     self.redraw();

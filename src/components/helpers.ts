@@ -1,5 +1,6 @@
 import update from 'immutability-helper';
-import { App, MarkdownView, TFile, moment } from 'obsidian';
+import { App, MarkdownView, TFile } from 'obsidian';
+import { moment, type Moment, type MomentStartOf } from 'src/helpers/moment';
 import Preact, { Dispatch, RefObject, useEffect } from 'preact/compat';
 import { StateUpdater, useMemo } from 'preact/hooks';
 import { StateManager } from 'src/StateManager';
@@ -255,7 +256,7 @@ export function useGetTagColorFn(stateManager: StateManager): (tag: string) => T
 }
 
 export function getDateColorFn(dateColors: DateColor[]) {
-  const orders = (dateColors || []).map<[moment.Moment | 'today' | 'before' | 'after', DateColor]>(
+  const orders = (dateColors || []).map<[Moment | 'today' | 'before' | 'after', DateColor]>(
     (c) => {
       if (c.isToday) {
         return ['today', c];
@@ -295,7 +296,7 @@ export function getDateColorFn(dateColors: DateColor[]) {
     return a[0].isBefore(b[0]) ? -1 : 1;
   });
 
-  return (date: moment.Moment) => {
+  return (date: Moment) => {
     const now = moment();
     const result = orders.find((o) => {
       const key = o[1];
@@ -303,7 +304,7 @@ export function getDateColorFn(dateColors: DateColor[]) {
       if (key.isAfter) return date.isAfter(now);
       if (key.isBefore) return date.isBefore(now);
 
-      let granularity: moment.unitOfTime.StartOf = 'days';
+      let granularity: MomentStartOf = 'days';
 
       if (key.unit === 'hours') {
         granularity = 'hours';
@@ -326,7 +327,7 @@ export function getDateColorFn(dateColors: DateColor[]) {
 
 export function useGetDateColorFn(
   stateManager: StateManager
-): (date: moment.Moment) => DateColor | null {
+): (date: Moment) => DateColor | null {
   const dateColors = stateManager.useSetting('date-colors');
   return useMemo(() => getDateColorFn(dateColors), [dateColors]);
 }

@@ -1,6 +1,6 @@
 import classcat from 'classcat';
 import Mark from 'mark.js';
-import { moment } from 'obsidian';
+import { moment, type Moment } from 'src/helpers/moment';
 import { Component, MarkdownRenderer as ObsidianRenderer, getLinkpath, setIcon } from 'obsidian';
 import { CSSProperties, memo, useEffect, useRef } from 'preact/compat';
 import { useContext } from 'preact/hooks';
@@ -38,7 +38,7 @@ function colorizeTags(wrapperEl: HTMLElement, getTagColor: (tag: string) => TagC
   });
 }
 
-function colorizeDates(wrapperEl: HTMLElement, getDateColor: (date: moment.Moment) => DateColor) {
+function colorizeDates(wrapperEl: HTMLElement, getDateColor: (date: Moment) => DateColor) {
   if (!wrapperEl) return;
   const dateEls = wrapperEl.querySelectorAll<HTMLElement>('.' + c('date'));
   if (!dateEls?.length) return;
@@ -334,6 +334,7 @@ export const MarkdownRenderer = memo(function MarkdownPreviewRenderer({
       const preview = renderer.current;
       if (!preview || !entityManager?.parent) return;
 
+      if (!dndManager) return;
       const { dragManager } = dndManager;
       if (dragManager.dragEntityId === entityManager.entityId) return;
       if (dragManager.dragEntityId === entityManager.parent.entityId) return;

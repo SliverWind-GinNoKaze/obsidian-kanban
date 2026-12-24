@@ -9,15 +9,11 @@ export function createElement<T extends HTMLElement>(
   className: string,
   content?: string
 ): T {
-  const e = doc.createElement(tag) as T;
-  className = className || '';
-  content = content || '';
+  return doc.createEl(tag, { cls: className || '', text: content ?? '' }) as T;
+}
 
-  e.className = className;
-
-  if (content !== undefined) e.textContent = content;
-
-  return e;
+export function createDocumentFragment(doc: Document): DocumentFragment {
+  return doc.createEl('template').content;
 }
 
 export function clearNode(node: HTMLElement) {

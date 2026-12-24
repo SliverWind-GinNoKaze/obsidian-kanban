@@ -1,5 +1,5 @@
-import { isPlainObject } from 'is-plain-object';
-import { moment } from 'obsidian';
+import { isPlainObject } from './plainObject';
+import { moment } from 'src/helpers/moment';
 import { getAPI } from 'obsidian-dataview';
 
 type Key = string | number;

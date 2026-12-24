@@ -1,4 +1,5 @@
-import { EditorSuggestContext, moment } from 'obsidian';
+import { EditorSuggestContext } from 'obsidian';
+import { moment, type Moment } from 'src/helpers/moment';
 import { StateManager } from 'src/StateManager';
 import { buildLinkToDailyNote } from 'src/helpers';
 
@@ -47,7 +48,7 @@ export function constructDatePicker(
   });
 }
 
-export function toPreviousMonth(date: moment.Moment) {
+export function toPreviousMonth(date: Moment) {
   const initialMonth = date.month();
   const first = date.clone().startOf('month').weekday(0);
   const diff = date.diff(first, 'week');
@@ -64,7 +65,7 @@ export function toPreviousMonth(date: moment.Moment) {
   return date;
 }
 
-export function toNextMonth(date: moment.Moment) {
+export function toNextMonth(date: Moment) {
   const initialMonth = date.month();
   const first = date.clone().startOf('month').weekday(6);
   const diff = date.diff(first, 'week');

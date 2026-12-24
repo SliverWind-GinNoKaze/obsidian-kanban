@@ -1318,7 +1318,7 @@ export class SettingsManager {
         .setName(t('Checkbox menu'))
         .setDesc(t('Choose all built-in states to include unconfigured markers. Configured only falls back to the common eight when no rules exist.'))
         .addDropdown((dropdown) => {
-          const fallback = this.settings['configured-checkboxes-only'] ? 'configured' : 'common';
+          const fallback = this.settings['configured-checkboxes-only'] ? 'configured' : 'all';
           dropdown
             .addOption('common', t('Common eight'))
             .addOption('configured', t('Configured only'))
@@ -1642,6 +1642,12 @@ export class KanbanSettingsTab extends PluginSettingTab {
     super(plugin.app, plugin);
     this.plugin = plugin;
     this.settingsManager = new SettingsManager(plugin, config, plugin.settings);
+  }
+
+  getSettingDefinitions(): never[] {
+    // 设置页仍由自定义界面渲染；返回空列表避免干扰搜索索引。
+    // Settings remain rendered by the custom UI; an empty list keeps search indexing untouched.
+    return [];
   }
 
   display() {

@@ -7,8 +7,8 @@ import {
   EditorSuggestContext,
   EditorSuggestTriggerInfo,
   TFile,
-  moment,
 } from 'obsidian';
+import { moment } from 'src/helpers/moment';
 
 import KanbanPlugin from '../../main';
 import { buildTimeArray } from '../Item/helpers';

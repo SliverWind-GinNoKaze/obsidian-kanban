@@ -92,12 +92,10 @@ export default class KanbanPlugin extends Plugin {
 
   unload(): void {
     super.unload();
-    void Promise.all(
-      this.app.workspace.getLeavesOfType(kanbanViewType).map((leaf) => {
-        this.kanbanFileModes[leaf.id] = 'markdown';
-        return void this.setMarkdownView(leaf);
-      })
-    );
+    this.app.workspace.getLeavesOfType(kanbanViewType).forEach((leaf) => {
+      this.kanbanFileModes[leaf.id] = 'markdown';
+      void this.setMarkdownView(leaf);
+    });
   }
 
   onunload() {
@@ -119,8 +117,12 @@ export default class KanbanPlugin extends Plugin {
 
   MarkdownEditor: EditorConstructor;
 
-  async onload() {
+  onload() {
     registerKanbanIcons();
+    void this.initializePlugin();
+  }
+
+  private async initializePlugin() {
     await this.loadSettings();
 
     this.MarkdownEditor = getEditorClass(this.app);
@@ -489,7 +491,7 @@ export default class KanbanPlugin extends Plugin {
           fileIsFile &&
           leaf &&
           source === 'sidebar-context-menu' &&
-          hasFrontmatterKey(file)
+          hasFrontmatterKey(file, this.app)
         ) {
           const views = this.getKanbanViews(getParentWindow(leaf.view.containerEl));
           let haveKanbanView = false;
@@ -843,7 +845,7 @@ export default class KanbanPlugin extends Plugin {
                 view.emitter.emit('hotkey', { commandId: command.id });
               }
 
-              return next.call(this, command) as boolean;
+              return next.call(this, command);
             };
           },
         })
@@ -878,13 +880,13 @@ export default class KanbanPlugin extends Plugin {
               delete plugin.kanbanFileModes[this.id || state.file];
             }
 
-            return next.apply(this) as void;
+            return next.apply(this);
           };
         },
 
         setViewState(next) {
           return function (this: WorkspaceLeaf, state: ViewState, ...rest: [Parameters<WorkspaceLeaf['setViewState']>[1]?]) {
-            const file: unknown = (state.state as Record<string, unknown> | undefined)?.file;
+            const file: unknown = (state.state as { file?: unknown } | undefined)?.file;
             if (
               // Don't force kanban mode during shutdown
               plugin._loaded &&
@@ -906,11 +908,11 @@ export default class KanbanPlugin extends Plugin {
 
                 plugin.kanbanFileModes[file] = kanbanViewType;
 
-                return next.apply(this, [newState, ...rest]) as Promise<void>;
+                return next.apply(this, [newState, ...rest]);
               }
             }
 
-            return next.apply(this, [state, ...rest]) as Promise<void>;
+            return next.apply(this, [state, ...rest]);
           };
         },
       })

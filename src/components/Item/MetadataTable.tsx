@@ -1,6 +1,7 @@
 import classcat from 'classcat';
-import { isPlainObject } from 'is-plain-object';
-import { TFile, moment } from 'obsidian';
+import { isPlainObject } from '../../helpers/plainObject';
+import { TFile } from 'obsidian';
+import { moment, type Moment } from 'src/helpers/moment';
 import { getAPI } from 'obsidian-dataview';
 import { ComponentChild } from 'preact';
 import { memo, useContext, useMemo } from 'preact/compat';
@@ -81,7 +82,7 @@ interface MetadataValueProps {
 }
 
 export function getDateFromObj(v: unknown, stateManager: StateManager) {
-  let m: moment.Moment;
+  let m: Moment;
 
   if (v && typeof v === 'object' && 'ts' in v && typeof v.ts === 'number') {
     m = moment(v.ts);

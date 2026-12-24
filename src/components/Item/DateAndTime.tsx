@@ -1,5 +1,6 @@
 import classcat from 'classcat';
-import { getLinkpath, moment } from 'obsidian';
+import { getLinkpath } from 'obsidian';
+import { moment, type Moment } from 'src/helpers/moment';
 import { JSX, useMemo } from 'preact/compat';
 import { StateManager } from 'src/StateManager';
 import { t } from 'src/lang/helpers';
@@ -7,7 +8,7 @@ import { t } from 'src/lang/helpers';
 import { c } from '../helpers';
 import { DateColor, Item } from '../types';
 
-export function getRelativeDate(date: moment.Moment, time: moment.Moment) {
+export function getRelativeDate(date: Moment, time: Moment) {
   if (time) {
     return time.from(moment());
   }
@@ -52,7 +53,7 @@ interface DateAndTimeProps {
   onEditDate?: JSX.MouseEventHandler<HTMLSpanElement>;
   onEditTime?: JSX.MouseEventHandler<HTMLSpanElement>;
   filePath: string;
-  getDateColor: (date: moment.Moment) => DateColor;
+  getDateColor: (date: Moment) => DateColor;
 }
 
 export function DateAndTime({

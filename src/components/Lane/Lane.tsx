@@ -43,7 +43,7 @@ function DraggableLaneRaw({
 }: DraggableLaneProps) {
   const [editState, setEditState] = useState<EditState>(EditingState.cancel);
   const [expanded, setStats] = useState(false);
-  const stats = expanded && !lane.data.hideStats;
+  const stats = expanded && !lane.data.hideStats && !lane.data.skipProgress;
   const [isSorting, setIsSorting] = useState(false);
 
   const { stateManager, boardModifiers, view } = useContext(KanbanContext);
@@ -162,7 +162,7 @@ function DraggableLaneRaw({
               toggleIsCollapsed={toggleIsCollapsed}
             />
 
-            {!isCollapsed && !lane.data.hideStats && (
+            {!isCollapsed && !lane.data.hideStats && !lane.data.skipProgress && (
               <button
                 type="button"
                 className="clickable-icon kb-lane-title"

@@ -1,5 +1,5 @@
 import classcat from 'classcat';
-import update from 'immutability-helper';
+import update, { type Spec } from 'immutability-helper';
 import { JSX, createPortal, memo, useCallback, useMemo } from 'preact/compat';
 
 import { KanbanView } from './KanbanView';
@@ -18,6 +18,7 @@ import {
   removeEntity,
   updateEntity,
 } from './dnd/util/data';
+import { getCollapsedState } from './helpers';
 import { getBoardModifiers } from './helpers/boardModifiers';
 import KanbanPlugin from './main';
 import { frontmatterKey } from './parsers/common';
@@ -140,7 +141,7 @@ export function DragDropApp({ win, plugin }: { win: Window; plugin: KanbanPlugin
                 return replacement;
               }
             }
-          ) as Board;
+          );
 
           if (entity.type === DataTypes.Lane) {
             const from = dragPath.last();
@@ -167,11 +168,15 @@ export function DragDropApp({ win, plugin }: { win: Window; plugin: KanbanPlugin
           const destinationParent = getEntityFromPath(board, destinationParentPath);
 
           if ((destinationParent?.data as { sorted?: unknown } | undefined)?.sorted !== undefined) {
-            return updateEntity(newBoard, destinationParentPath, {
-              data: {
-                $unset: ['sorted'],
-              },
-            });
+            return updateEntity(
+              newBoard,
+              destinationParentPath,
+              {
+                data: {
+                  $unset: ['sorted'],
+                },
+              } as unknown as Spec<Nestable>
+            );
           }
 
           return newBoard;
@@ -179,8 +184,9 @@ export function DragDropApp({ win, plugin }: { win: Window; plugin: KanbanPlugin
       }
 
       const sourceView = plugin.getKanbanView(dragEntity.scopeId, dragEntityData.win);
-      const sourceStateManager = plugin.stateManagers.get(sourceView.file);
       const destinationView = plugin.getKanbanView(dropEntity.scopeId, dropEntityData.win);
+      if (!sourceView || !destinationView) return;
+      const sourceStateManager = plugin.stateManagers.get(sourceView.file);
       const destinationStateManager = plugin.stateManagers.get(destinationView.file);
 
       sourceStateManager.setState((sourceBoard) => {
@@ -217,17 +223,19 @@ export function DragDropApp({ win, plugin }: { win: Window; plugin: KanbanPlugin
           }
 
           if (entity.type === DataTypes.Lane) {
-            const collapsedState = destinationView.getViewState('list-collapse');
-            const val = sourceView.getViewState('list-collapse')[dragPath.last()];
+            const collapsedState = getCollapsedState(destinationView);
+            const sourceIndex = dragPath.last() ?? 0;
+            const dropIndex = dropPath.last() ?? 0;
+            const val = getCollapsedState(sourceView)[sourceIndex] ?? false;
             const op = (collapsedState: boolean[]) => {
               const newState = [...collapsedState];
-              newState.splice(dropPath.last(), 0, val);
+              newState.splice(dropIndex, 0, val);
               return newState;
             };
 
             destinationView.setViewState('list-collapse', undefined, op);
 
-            return update<Board>(insertEntity(destinationBoard, dropPath, toInsert) as Board, {
+            return update<Board>(insertEntity(destinationBoard, dropPath, toInsert), {
               data: { settings: { 'list-collapse': { $set: op(collapsedState) } } },
             });
           } else {
@@ -244,7 +252,7 @@ export function DragDropApp({ win, plugin }: { win: Window; plugin: KanbanPlugin
           };
           sourceView.setViewState('list-collapse', undefined, op);
 
-          return update<Board>(removeEntity(sourceBoard, dragPath) as Board, {
+          return update<Board>(removeEntity(sourceBoard, dragPath), {
             data: { settings: { 'list-collapse': { $set: op(collapsedState) } } },
           });
         } else {

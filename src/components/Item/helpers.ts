@@ -1,5 +1,6 @@
 import { fromEvent } from 'file-selector';
-import { TFile, TFolder, htmlToMarkdown, moment, parseLinktext, setIcon } from 'obsidian';
+import { TFile, TFolder, htmlToMarkdown, parseLinktext, setIcon } from 'obsidian';
+import { moment, type Moment } from 'src/helpers/moment';
 import { StateManager } from 'src/StateManager';
 import { Path } from 'src/dnd/types';
 import { buildLinkToDailyNote } from 'src/helpers';
@@ -10,6 +11,13 @@ import flatpickr from '../Editor/flatpickr';
 import { Instance } from '../Editor/flatpickr/types/instance';
 import { c, escapeRegExpStr } from '../helpers';
 import { Item } from '../types';
+
+// 用事件所属窗口的构造器判断目标元素，兼容弹出窗口。
+// Use the event window's constructor so popout windows resolve their own elements.
+function getEventTarget(e: MouseEvent): HTMLElement | null {
+  const ctor = (e.view as (Window & { HTMLElement?: typeof HTMLElement }) | null)?.HTMLElement;
+  return ctor && e.target instanceof ctor ? e.target : null;
+}
 
 export function constructDatePicker(
   win: Window,
@@ -29,10 +37,8 @@ export function constructDatePicker(
           let picker: Instance | null = null;
 
           const clickHandler = (e: MouseEvent) => {
-            if (
-              e.target instanceof (e.view as Window & typeof globalThis).HTMLElement &&
-              e.target.closest(`.${c('date-picker')}`) === null
-            ) {
+            const target = getEventTarget(e);
+            if (target?.closest(`.${c('date-picker')}`) === null) {
               selfDestruct();
             }
           };
@@ -143,7 +149,7 @@ export function constructTimePicker(
   stateManager: StateManager,
   coordinates: { x: number; y: number },
   onSelect: (opt: string) => void,
-  time?: moment.Moment
+  time?: Moment
 ) {
   const pickerClassName = c('time-picker');
   const timeFormat = stateManager.getSetting('time-format');
@@ -153,21 +159,16 @@ export function constructTimePicker(
     const options = buildTimeArray(stateManager);
 
     const clickHandler = (e: MouseEvent) => {
-      if (
-        e.target instanceof (e.view as Window & typeof globalThis).HTMLElement &&
-        e.target.hasClass(c('time-picker-item')) &&
-        e.target.dataset.value
-      ) {
-        onSelect(e.target.dataset.value);
+      const target = getEventTarget(e);
+      if (target?.hasClass(c('time-picker-item')) && target.dataset.value) {
+        onSelect(target.dataset.value);
         selfDestruct();
       }
     };
 
     const clickOutsideHandler = (e: MouseEvent) => {
-      if (
-        e.target instanceof (e.view as Window & typeof globalThis).HTMLElement &&
-        e.target.closest(`.${pickerClassName}`) === null
-      ) {
+      const target = getEventTarget(e);
+      if (target?.closest(`.${pickerClassName}`) === null) {
         selfDestruct();
       }
     };

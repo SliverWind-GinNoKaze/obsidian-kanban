@@ -8,7 +8,7 @@ import {
   createColumnHelper,
 } from '@tanstack/react-table';
 import classcat from 'classcat';
-import { moment } from 'obsidian';
+import type { Moment } from 'src/helpers/moment';
 import { useCallback, useContext, useMemo, useRef, useState } from 'preact/hooks';
 import { StateManager } from 'src/StateManager';
 import { c } from 'src/components/helpers';
@@ -203,8 +203,8 @@ export function useTableColumns(boardData: Board, stateManager: StateManager) {
                 sortingFn: (a, b, id) => {
                   const sorted = fuzzySort(a, b, id);
                   if (sorted === null) {
-                    const dateA = a.getValue<moment.Moment>(id);
-                    const dateB = b.getValue<moment.Moment>(id);
+                    const dateA = a.getValue<Moment>(id);
+                    const dateB = b.getValue<Moment>(id);
 
                     if (!dateA && !dateB) return 0;
                     if (!dateA) return desc.current ? -1 : 1;

@@ -56,7 +56,7 @@ export function LaneLimitCounter({ lane, editState }: { lane: Lane; editState: E
     [lane.children, stateManager, controller]
   );
   const maxItems = lane.data.maxItems;
-  if (hideCount || isEditing(editState)) return null;
+  if (hideCount || isEditing(editState) || lane.data.skipProgress) return null;
   return (
     <div
       className={classcat([

@@ -67,6 +67,12 @@ export function listItemToItemData(stateManager: StateManager, md: string, item:
 
   let itemContent = getStringFromBoundary(md, itemBoundary);
 
+  // 取出不计进度标记，标题中不保留注释。 / Extract the skip-progress marker so it never shows in the title.
+  const skipProgress = itemContent.trimEnd().endsWith(skipProgressMarker);
+  if (skipProgress) {
+    itemContent = itemContent.trimEnd().slice(0, -skipProgressMarker.length).trimEnd();
+  }
+
   // Handle empty task
   if (itemContent === '[' + (item.checked ? item.checkChar : ' ') + ']') {
     itemContent = '';
@@ -110,6 +116,7 @@ export function listItemToItemData(stateManager: StateManager, md: string, item:
     },
     checked: item.checked,
     checkChar: item.checked ? item.checkChar || ' ' : ' ',
+    skipProgress,
   };
 
   visit(
@@ -231,6 +238,8 @@ export function listItemToItemData(stateManager: StateManager, md: string, item:
 
 // 入口偏好跟随列，不依赖标题或位置。 / Keep visibility with the lane across renames and moves.
 const hiddenStatsMarker = '<!-- kanban:hide-stats -->';
+// 标记整列不计入进度与统计。 / Marks a lane excluded from progress and statistics.
+const skipProgressMarker = '<!-- kanban:skip-progress -->';
 
 function isArchiveLane(child: Content, children: Content[], currentIndex: number) {
   if (child.type !== 'heading' || toString(child, { includeImageAlt: false }) !== t('Archive')) {
@@ -258,8 +267,16 @@ export function astToUnhydratedBoard(
       const title = getStringFromBoundary(md, headingBoundary);
 
       let shouldMarkItemsComplete = false;
-      const next = root.children[index + 1];
-      const hideStats = next?.type === 'html' && next.value.trim() === hiddenStatsMarker;
+      let hideStats = false;
+      let skipProgress = false;
+      for (let i = index + 1; i < root.children.length; i++) {
+        const sibling = root.children[i];
+        if (sibling.type !== 'html') break;
+        const value = sibling.value.trim();
+        if (value === hiddenStatsMarker) hideStats = true;
+        else if (value === skipProgressMarker) skipProgress = true;
+        else break;
+      }
 
       const list = getNextOfType(root.children, index, 'list', (child) => {
         if (child.type === 'heading') return false;
@@ -302,6 +319,7 @@ export function astToUnhydratedBoard(
           data: {
             ...parseLaneTitle(title),
             hideStats,
+            skipProgress,
             shouldMarkItemsComplete,
           },
         });
@@ -320,6 +338,7 @@ export function astToUnhydratedBoard(
           data: {
             ...parseLaneTitle(title),
             hideStats,
+            skipProgress,
             shouldMarkItemsComplete,
           },
         });
@@ -348,7 +367,7 @@ export function updateItemContent(stateManager: StateManager, oldItem: Item, new
   const itemData = listItemToItemData(stateManager, md, (ast.children[0] as List).children[0]);
   const newItem = update(oldItem, {
     data: {
-      $set: itemData,
+      $set: { ...itemData, skipProgress: oldItem.data.skipProgress },
     },
   });
 
@@ -410,7 +429,10 @@ export function reparseBoard(stateManager: StateManager, board: Board) {
 }
 
 function itemToMd(item: Item) {
-  return `- [${item.data.checkChar}] ${addBlockId(indentNewLines(item.data.titleRaw), item)}`;
+  const content = item.data.skipProgress
+    ? `${item.data.titleRaw}\n${skipProgressMarker}`
+    : item.data.titleRaw;
+  return `- [${item.data.checkChar}] ${addBlockId(indentNewLines(content), item)}`;
 }
 
 function laneToMd(lane: Lane) {
@@ -421,6 +443,7 @@ function laneToMd(lane: Lane) {
   lines.push('');
 
   if (lane.data.hideStats) lines.push(hiddenStatsMarker, '');
+  if (lane.data.skipProgress) lines.push(skipProgressMarker, '');
   if (lane.data.shouldMarkItemsComplete) {
     lines.push(completeString);
   }

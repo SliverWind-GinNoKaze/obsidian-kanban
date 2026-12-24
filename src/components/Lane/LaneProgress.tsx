@@ -15,6 +15,8 @@ export function LaneProgress({ lane }: { lane: Lane }) {
     const counts: Record<string, number> = {};
     for (const { key } of groups) counts[key] = 0;
     for (const item of lane.children) {
+      // 单个卡片标记不计进度时跳过其子任务。 / Skip cards (and their sub-tasks) marked out of progress.
+      if (item.data.skipProgress) continue;
       const group = stateManager.isTaskComplete(item)
         ? 'completed'
         : getTaskState(item.data.checkChar).group;
@@ -29,8 +31,8 @@ export function LaneProgress({ lane }: { lane: Lane }) {
     }
     const total = groups.reduce((sum, { key }) => sum + counts[key], 0);
     return { counts, total };
-  }, [lane.children, stateManager, controller]);
-  if (!enabled) return null;
+  }, [lane.children, lane.data.skipProgress, stateManager, controller]);
+  if (!enabled || lane.data.skipProgress) return null;
   const summary = `${groups
     .map(({ key, label }) => `${t(label)}: ${counts[key]}`)
     .join(', ')}, ${t('Total')}: ${total}`;

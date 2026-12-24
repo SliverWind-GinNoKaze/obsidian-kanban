@@ -1,4 +1,4 @@
-import { moment } from 'obsidian';
+import { moment, type Moment } from 'src/helpers/moment';
 import { StateManager } from 'src/StateManager';
 import { c, escapeRegExpStr, getDateColorFn } from 'src/components/helpers';
 import { Board, DataTypes, DateColor, Item, Lane } from 'src/components/types';
@@ -22,7 +22,7 @@ export function preprocessTitle(stateManager: StateManager, title: string) {
 
   const { app } = stateManager;
 
-  let date: moment.Moment;
+  let date: Moment;
   let dateColor: DateColor;
   const getWrapperStyles = (baseClass: string) => {
     let wrapperStyle = '';

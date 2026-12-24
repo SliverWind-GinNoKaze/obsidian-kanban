@@ -57,7 +57,10 @@ export function Benchmark({ lane, close }: { lane?: Lane; close: () => void }) {
       map.set(s, (map.get(s) || 0) + 1);
     }
     for (const column of lane ? [lane] : board.children) {
+      // 整列或单张卡片不计进度时不参与统计。 / Lanes and cards marked out of progress are excluded.
+      if (column.data.skipProgress) continue;
       for (const item of column.children) {
+        if (item.data.skipProgress) continue;
         add(item.data.checkChar || ' ');
         for (const task of getTaskMarkers(item.data.titleRaw)) add(task.symbol);
       }
@@ -177,7 +180,8 @@ export function Benchmark({ lane, close }: { lane?: Lane; close: () => void }) {
       }}
     >
       {!lane && (
-        <div className={c('lane-header-wrapper') + ' kb-heading'}>
+        <div className="kb-heading">
+          <Icon name="lucide-chart-column" />
           <strong>
             {draft ? '统计规则' : '全板统计'} · {total}
           </strong>

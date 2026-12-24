@@ -161,19 +161,33 @@ export const LaneHeader = memo(function LaneHeader({
           setEditState={setEditState}
           setIsItemInputVisible={setIsItemInputVisible}
           settingsMenu={() =>
-            settingsMenu().addItem((item) =>
-              item
-                .setTitle('显示本列数据')
-                .setIcon('lucide-chart-column')
-                .setChecked(!lane.data.hideStats)
-                .onClick(() => {
-                  resetStats();
-                  boardModifiers.updateLane(
-                    lanePath,
-                    update(lane, { data: { hideStats: { $set: !lane.data.hideStats } } })
-                  );
-                })
-            )
+            settingsMenu()
+              .addItem((item) =>
+                item
+                  .setTitle('显示本列数据')
+                  .setIcon('lucide-chart-column')
+                  .setChecked(!lane.data.hideStats)
+                  .onClick(() => {
+                    resetStats();
+                    boardModifiers.updateLane(
+                      lanePath,
+                      update(lane, { data: { hideStats: { $set: !lane.data.hideStats } } })
+                    );
+                  })
+              )
+              .addItem((item) =>
+                item
+                  .setTitle('不计进度')
+                  .setIcon('lucide-gauge')
+                  .setChecked(!!lane.data.skipProgress)
+                  .onClick(() => {
+                    if (!lane.data.skipProgress) resetStats();
+                    boardModifiers.updateLane(
+                      lanePath,
+                      update(lane, { data: { skipProgress: { $set: !lane.data.skipProgress } } })
+                    );
+                  })
+              )
           }
         />
         {!isCollapsed && <LaneProgress lane={lane} />}

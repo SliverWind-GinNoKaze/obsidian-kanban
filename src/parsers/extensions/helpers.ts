@@ -12,8 +12,10 @@ type MarkerToken = `${MarkerName}${'' | 'Marker' | 'Target' | 'Data'}`
 type MarkerRegistry = { [K in MarkerToken]: K };
 
 declare module 'micromark-util-types' {
-  // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- module augmentation requires interface
-  interface TokenTypeMap extends MarkerRegistry {}
+  // 附加一个占位键以满足模块扩展的空接口规则。 / Placeholder key satisfies module-augmentation lint rules.
+  interface TokenTypeMap extends MarkerRegistry {
+    kanbanMarker: 'kanbanMarker';
+  }
 }
 declare module 'mdast' {
   interface StaticPhrasingContentMap {

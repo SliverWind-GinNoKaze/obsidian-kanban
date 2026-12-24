@@ -1,6 +1,7 @@
 import update from 'immutability-helper';
-import { moment } from 'obsidian';
+import { moment } from 'src/helpers/moment';
 import { KanbanView } from 'src/KanbanView';
+import { getCollapsedState } from 'src/helpers';
 import { StateManager } from 'src/StateManager';
 import { Path } from 'src/dnd/types';
 import {
@@ -101,7 +102,7 @@ export function getBoardModifiers(view: KanbanView, stateManager: StateManager):
         };
 
         view.setViewState('list-collapse', undefined, op);
-        return update<Board>(appendEntities(boardData, [], [lane]) as Board, {
+        return update<Board>(appendEntities(boardData, [], [lane]), {
           data: { settings: { 'list-collapse': { $set: op(collapseState) } } },
         });
       });
@@ -118,7 +119,7 @@ export function getBoardModifiers(view: KanbanView, stateManager: StateManager):
 
         view.setViewState('list-collapse', undefined, op);
 
-        return update<Board>(insertEntity(boardData, path, [lane]) as Board, {
+        return update<Board>(insertEntity(boardData, path, [lane]), {
           data: { settings: { 'list-collapse': { $set: op(collapseState) } } },
         });
       });
@@ -139,7 +140,7 @@ export function getBoardModifiers(view: KanbanView, stateManager: StateManager):
     archiveLane: (path: Path) => {
       stateManager.setState((boardData) => {
         const lane = getEntityFromPath(boardData, path);
-        const items = lane.children;
+        const items = lane.children as Item[];
 
         try {
           const collapseState = view.getViewState('list-collapse');
@@ -150,7 +151,7 @@ export function getBoardModifiers(view: KanbanView, stateManager: StateManager):
           };
           view.setViewState('list-collapse', undefined, op);
 
-          return update<Board>(removeEntity(boardData, path) as Board, {
+          return update<Board>(removeEntity(boardData, path), {
             data: {
               settings: { 'list-collapse': { $set: op(collapseState) } },
               archive: {
@@ -170,7 +171,7 @@ export function getBoardModifiers(view: KanbanView, stateManager: StateManager):
     archiveLaneItems: (path: Path) => {
       stateManager.setState((boardData) => {
         const lane = getEntityFromPath(boardData, path);
-        const items = lane.children;
+        const items = lane.children as Item[];
 
         try {
           return update(
@@ -209,7 +210,7 @@ export function getBoardModifiers(view: KanbanView, stateManager: StateManager):
           };
           view.setViewState('list-collapse', undefined, op);
 
-          return update<Board>(removeEntity(boardData, path) as Board, {
+          return update<Board>(removeEntity(boardData, path), {
             data: { settings: { 'list-collapse': { $set: op(collapseState) } } },
           });
         }
@@ -232,13 +233,13 @@ export function getBoardModifiers(view: KanbanView, stateManager: StateManager):
 
     archiveItem: (path: Path) => {
       stateManager.setState((boardData) => {
-        const item = getEntityFromPath(boardData, path);
+        const item = getEntityFromPath<Item>(boardData, path);
         try {
           return update(removeEntity(boardData, path), {
             data: {
               archive: {
                 $push: [
-                  stateManager.getSetting('archive-with-date') ? appendArchiveDate(item as Item) : item,
+                  stateManager.getSetting('archive-with-date') ? appendArchiveDate(item) : item,
                 ],
               },
             },
@@ -260,15 +261,16 @@ export function getBoardModifiers(view: KanbanView, stateManager: StateManager):
         });
 
         if (entity.type === DataTypes.Lane) {
-          const collapseState = view.getViewState('list-collapse');
-          const op = (collapseState: boolean[]) => {
-            const newState = [...collapseState];
-            newState.splice(path.last(), 0, collapseState[path.last()]);
+          const collapseState = getCollapsedState(view);
+          const index = path.last() ?? 0;
+          const op = (state: boolean[]) => {
+            const newState = [...state];
+            newState.splice(index, 0, state[index] ?? false);
             return newState;
           };
           view.setViewState('list-collapse', undefined, op);
 
-          return update<Board>(insertEntity(boardData, path, [entityWithNewID]) as Board, {
+          return update<Board>(insertEntity(boardData, path, [entityWithNewID]), {
             data: { settings: { 'list-collapse': { $set: op(collapseState) } } },
           });
         }

@@ -1,4 +1,5 @@
 import { TFile } from 'obsidian';
+import type { Moment } from 'src/helpers/moment';
 import { KanbanSettings } from 'src/Settings';
 import { Nestable } from 'src/dnd/types';
 import { InlineField } from 'src/parsers/helpers/inlineMetadata';
@@ -15,6 +16,7 @@ export enum LaneSort {
 
 export interface LaneData {
   hideStats?: boolean;
+  skipProgress?: boolean;
   shouldMarkItemsComplete?: boolean;
   title: string;
   maxItems?: number;
@@ -67,9 +69,9 @@ export interface FileMetadata {
 
 export interface ItemMetadata {
   dateStr?: string;
-  date?: moment.Moment;
+  date?: Moment;
   timeStr?: string;
-  time?: moment.Moment;
+  time?: Moment;
   tags?: string[];
   fileAccessor?: FileAccessor;
   file?: TFile | null;
@@ -80,6 +82,7 @@ export interface ItemMetadata {
 
 export interface ItemData {
   blockId?: string;
+  skipProgress?: boolean;
   checked: boolean;
   checkChar: string;
   title: string;

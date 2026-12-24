@@ -1,3 +1,4 @@
+import * as obsidian from 'obsidian';
 import ar from './locale/ar';
 import cz from './locale/cz';
 import da from './locale/da';
@@ -50,7 +51,8 @@ const localeMap: { [k: string]: Partial<Lang> } = {
   zh: zhCN,
 };
 
-const lang = window.localStorage.getItem('language');
+const getLanguage = (obsidian as unknown as { getLanguage?: () => string }).getLanguage;
+const lang = typeof getLanguage === 'function' ? getLanguage() : null;
 const locale = localeMap[lang || 'en'];
 
 export function t(str: keyof typeof en): string {

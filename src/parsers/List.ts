@@ -1,4 +1,4 @@
-import { isPlainObject } from 'is-plain-object';
+import { isPlainObject } from '../helpers/plainObject';
 import { TFile } from 'obsidian';
 import { getAPI } from 'obsidian-dataview';
 import { StateManager } from 'src/StateManager';

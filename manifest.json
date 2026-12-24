@@ -1,7 +1,7 @@
 {
 	"id": "better-kanban",
 	"name": "Better Kanban",
-	"version": "2.0.61",
+	"version": "2.0.62",
 	"minAppVersion": "1.3.5",
 	"description": "Organize Markdown cards, track nested tasks, and compare progress across lists with custom checkbox states.",
 	"author": "SliverWind-GinNoKaze",

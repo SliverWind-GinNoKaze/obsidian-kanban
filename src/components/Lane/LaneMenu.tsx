@@ -1,4 +1,5 @@
 import update from 'immutability-helper';
+import type { Moment } from 'src/helpers/moment';
 import { Menu, Platform } from 'obsidian';
 import { Dispatch, StateUpdater, useCallback, useContext, useEffect, useState } from 'preact/hooks';
 import { Path } from 'src/dnd/types';
@@ -199,9 +200,9 @@ export function useSettingsMenu({ setEditState, path, lane }: UseSettingsMenuPar
               const mod = lane.data.sorted === LaneSort.DateAsc ? -1 : 1;
 
               children.sort((a, b) => {
-                const aDate: moment.Moment | undefined =
+                const aDate: Moment | undefined =
                   a.data.metadata.time || a.data.metadata.date;
-                const bDate: moment.Moment | undefined =
+                const bDate: Moment | undefined =
                   b.data.metadata.time || b.data.metadata.date;
 
                 if (aDate && !bDate) return -1 * mod;

@@ -67,25 +67,16 @@ export function benchmarkToMarkdown(rules: Rules = {}, onlySelected = false): st
   return [...lines, '', end].join('\n');
 }
 
-// 只解析独立成行的边界，格式冲突时阻止回写，避免覆盖手工编辑。
-// Require standalone markers and reject ambiguous edits before rewriting the board.
-export function readBenchmark(md: string): { body: string; rules?: Rules; onlySelected?: boolean } {
-  const open = /^<!-- kanban:benchmark -->[ \t]*\r?$/m.exec(md);
-  if (!open) {
-    if (/^<!-- \/kanban:benchmark -->[ \t]*\r?$/m.test(md))
-      throw new Error('状态标注区域缺少开始标记');
-    return { body: md };
-  }
-  const tail = md.slice(open.index + open[0].length);
-  const close = /^<!-- \/kanban:benchmark -->[ \t]*\r?$/m.exec(tail);
-  if (!close || tail.slice(close.index).includes('\n' + start))
-    throw new Error('状态标注区域边界不完整或重复');
+function parseBenchmarkBlock(content: string, indent = '') {
   const rules: Rules = {};
   let onlySelected = false;
   let group = -1;
   let current: Rules[string] | undefined;
   let descriptions: string[] = [];
-  for (const line of tail.slice(0, close.index).split(/\r?\n/)) {
+  for (const rawLine of content.split(/\r?\n/)) {
+    // 只剥离区块自身的公共缩进，保留描述字段缩进。
+    // Strip only the block's shared indent so description indentation survives.
+    const line = indent && rawLine.startsWith(indent) ? rawLine.slice(indent.length) : rawLine;
     if (!line.trim() || line === '## 状态标注') continue;
     if (line.trimEnd() === selectedHeading) {
       onlySelected = true;
@@ -105,7 +96,7 @@ export function readBenchmark(md: string): { body: string; rules?: Rules; onlySe
       current = rules[symbol] = { name: row[2] || '', description: '', group };
       continue;
     }
-    if (current && /^(?:\t| {4})/.test(line)) {
+    if (current && (/^(?:\t| {4})/.test(line) || /^\[description::/i.test(line))) {
       const raw = line.replace(/^(?:\t| {4})/, '');
       const field = /^\[description:: ?(.*)\]\s*$/i.exec(raw);
       descriptions.push(field ? field[1].replace(/\\([\\[\]])/g, '$1') : raw);
@@ -114,14 +105,54 @@ export function readBenchmark(md: string): { body: string; rules?: Rules; onlySe
     }
     throw new Error('无法识别状态标注行 ' + line);
   }
-  // 保留后续节点的原文偏移。 / Preserve source offsets for subsequent nodes.
-  const stop = md.length - tail.length + close.index + close[0].length;
-  return {
-    body:
-      md.slice(0, open.index) +
-      md.slice(open.index, stop).replace(/[^\r\n]/g, ' ') +
-      md.slice(stop),
-    rules,
-    onlySelected,
-  };
+  return { rules, onlySelected };
+}
+
+// 只解析独立成行的边界；兼容缩进与重复区块并一次清理，避免污染最后一张卡片。
+// Parse standalone markers; tolerate indented or duplicated blocks and strip all of them at once.
+export function readBenchmark(md: string): { body: string; rules?: Rules; onlySelected?: boolean } {
+  const blocks: Array<{ start: number; end: number; content: string; indent: string }> = [];
+  let open: { start: number; contentStart: number; indent: string } | null = null;
+  const lines = md.match(/^.*$/gm) ?? [];
+  let offset = 0;
+  for (const line of lines) {
+    const lineStart = offset;
+    offset += line.length + 1;
+    const marker = line.trim();
+    if (marker === start) {
+      if (open) throw new Error('状态标注区域边界不完整或重复');
+      const indent = /^[ \t]*/.exec(line)?.[0] ?? '';
+      open = { start: lineStart, contentStart: lineStart + line.length + 1, indent };
+    } else if (marker === end) {
+      if (!open) throw new Error('状态标注区域缺少开始标记');
+      blocks.push({
+        start: open.start,
+        end: lineStart + line.length,
+        content: md.slice(open.contentStart, lineStart),
+        indent: open.indent,
+      });
+      open = null;
+    }
+  }
+  if (open) throw new Error('状态标注区域边界不完整或重复');
+  if (!blocks.length) return { body: md };
+  const parsed = parseBenchmarkBlock(blocks[0].content, blocks[0].indent);
+  for (const block of blocks.slice(1)) {
+    const duplicate = parseBenchmarkBlock(block.content, block.indent);
+    if (
+      duplicate.onlySelected !== parsed.onlySelected ||
+      JSON.stringify(duplicate.rules) !== JSON.stringify(parsed.rules)
+    ) {
+      throw new Error('状态标注区域重复且内容不一致');
+    }
+  }
+  // 保留后续节点的原文偏移，并一次清空所有重复区块。 / Preserve offsets and blank every duplicate block.
+  let body = md;
+  for (const block of [...blocks].sort((a, b) => b.start - a.start)) {
+    body =
+      body.slice(0, block.start) +
+      body.slice(block.start, block.end).replace(/[^\r\n]/g, ' ') +
+      body.slice(block.end);
+  }
+  return { body, ...parsed };
 }

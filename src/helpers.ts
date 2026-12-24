@@ -1,8 +1,16 @@
 import { App, TFile, getFrontMatterInfo, parseYaml } from 'obsidian';
+import type { Moment } from 'src/helpers/moment';
 import { getDailyNoteSettings, getDateFromFile } from 'obsidian-daily-notes-interface';
 
+import type { KanbanView } from './KanbanView';
 import type { KanbanFormat } from './Settings';
 import { frontmatterKey } from './parsers/common';
+
+export function getCollapsedState(view: KanbanView): boolean[] {
+  const state: unknown = view.getViewState('list-collapse');
+  if (!Array.isArray(state)) return [];
+  return state.map((value: unknown) => value === true);
+}
 
 export function getKanbanFormat(value: unknown): KanbanFormat | undefined {
   // Properties 列表字段可以将单个值保存成数组。
@@ -20,7 +28,7 @@ export function gotoNextDailyNote(app: App, file: TFile) {
     return;
   }
 
-  const dailyNotePlugin = (app as unknown as { internalPlugins?: { plugins?: { 'daily-notes'?: { instance?: { gotoNextExisting: (d: moment.Moment) => void } } } } }).internalPlugins?.plugins?.['daily-notes']?.instance;
+  const dailyNotePlugin = (app as unknown as { internalPlugins?: { plugins?: { 'daily-notes'?: { instance?: { gotoNextExisting: (d: Moment) => void } } } } }).internalPlugins?.plugins?.['daily-notes']?.instance;
 
   dailyNotePlugin?.gotoNextExisting(date);
 }
@@ -32,7 +40,7 @@ export function gotoPrevDailyNote(app: App, file: TFile) {
     return;
   }
 
-  const dailyNotePlugin = (app as unknown as { internalPlugins?: { plugins?: { 'daily-notes'?: { instance?: { gotoPreviousExisting: (d: moment.Moment) => void } } } } }).internalPlugins?.plugins?.['daily-notes']?.instance;
+  const dailyNotePlugin = (app as unknown as { internalPlugins?: { plugins?: { 'daily-notes'?: { instance?: { gotoPreviousExisting: (d: Moment) => void } } } } }).internalPlugins?.plugins?.['daily-notes']?.instance;
 
   dailyNotePlugin?.gotoPreviousExisting(date);
 }
@@ -73,7 +81,7 @@ export function hasFrontmatterKeyRaw(data: string) {
   return getKanbanFormat(readFrontmatter(data)?.[frontmatterKey]) !== undefined;
 }
 
-export function hasFrontmatterKey(file: TFile) {
+export function hasFrontmatterKey(file: TFile, app: App) {
   if (!file) return false;
   const cache = app.metadataCache.getFileCache(file);
   return getKanbanFormat(cache?.frontmatter?.[frontmatterKey]) !== undefined;

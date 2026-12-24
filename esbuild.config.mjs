@@ -1,5 +1,5 @@
-import builtins from 'builtin-modules';
 import esbuild from 'esbuild';
+import { builtinModules } from 'node:module';
 import { lessLoader } from 'esbuild-plugin-less';
 import fs from 'fs';
 import MagicString from 'magic-string';
@@ -244,7 +244,7 @@ const context = await esbuild.context({
     '@codemirror/tooltip',
     '@codemirror/view',
     'node:*',
-    ...builtins,
+    ...builtinModules,
   ],
   format: 'cjs',
   target: 'es2018',

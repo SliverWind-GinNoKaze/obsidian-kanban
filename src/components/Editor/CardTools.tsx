@@ -31,8 +31,9 @@ export function CardTools({ editor }: { editor: { current: EditorView } }) {
       const first = doc.lineAt(from).number,
         last = doc.lineAt(Math.max(from, to - 1)).number;
       const lines = Array.from({ length: last - first + 1 }, (_, i) => doc.line(first + i));
-      const parsed = lines.map((line) =>
-        line.text.match(/^(\s*)((?:[-+*]|\d+[.)])\s+)?(\[[^\]]\]\s+)?/)
+      const parsed = lines.map(
+        (line) =>
+          line.text.match(/^(\s*)((?:[-+*]|\d+[.)])\s+)?(\[[^\]]\]\s+)?/) ?? ['', '', '', '']
       );
       const remove = parsed.every((m) =>
         kind === 'task'

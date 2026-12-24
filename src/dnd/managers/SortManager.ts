@@ -138,8 +138,9 @@ export class SortManager {
 
     if (this.shifted.size > 0) {
       this.shifted.forEach((entityId) => {
-        if (this.sortables.has(entityId)) {
-          const [, el] = this.sortables.get(entityId);
+        const entry = this.sortables.get(entityId);
+        if (entry) {
+          const [, el] = entry;
           this.resetEl(el, shiftTransition);
         }
       });
@@ -149,8 +150,9 @@ export class SortManager {
 
     if (!maintainHidden && this.hidden.size > 0) {
       this.hidden.forEach((entityId) => {
-        if (this.sortables.has(entityId)) {
-          const [, , measure] = this.sortables.get(entityId);
+        const entry = this.sortables.get(entityId);
+        if (entry) {
+          const [, , measure] = entry;
           this.resetEl(measure, shiftTransition);
         }
       });

@@ -217,7 +217,7 @@ export class KanbanView extends TextFileView implements HoverParent {
   }
 
   getWindow() {
-    return getParentWindow(this.containerEl) as Window & typeof globalThis;
+    return getParentWindow(this.containerEl);
   }
 
   async loadFile(file: TFile) {
@@ -347,7 +347,7 @@ export class KanbanView extends TextFileView implements HoverParent {
     this.viewSettings['list-collapse'] ??= settings['list-collapse'] || [];
   }
 
-  getViewState<K extends keyof KanbanViewSettings>(key: K) {
+  getViewState<K extends keyof KanbanViewSettings>(key: K): KanbanViewSettings[K] {
     const stateManager = this.plugin.stateManagers.get(this.file);
     const settingVal = stateManager.getSetting(key);
     return this.viewSettings[key] ?? settingVal;
