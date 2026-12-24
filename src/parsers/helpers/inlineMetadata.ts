@@ -48,7 +48,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
-import { TFile } from 'obsidian';
+import { App, TFile } from 'obsidian';
 import { RRule } from 'rrule';
 import { Item } from 'src/components/types';
 import { t } from 'src/lang/helpers';
@@ -82,7 +82,7 @@ export const DEFAULT_SYMBOLS = {
   idSymbol: '🆔',
 } as const;
 
-export function lableToIcon(label: string, value: any) {
+export function lableToIcon(label: string, value: unknown) {
   switch (label) {
     case 'priority':
       return priorityToIcon(value);
@@ -136,7 +136,7 @@ export function lableToName(label: string) {
   return label;
 }
 
-export function priorityToIcon(p: Priority) {
+export function priorityToIcon(p: unknown) {
   switch (p) {
     case Priority.Highest:
       return DEFAULT_SYMBOLS.prioritySymbols.Highest;
@@ -168,54 +168,75 @@ export function iconToPriority(icon: string) {
   return null;
 }
 
-export function getTasksPlugin() {
-  if (!(app as any).plugins.enabledPlugins.has('obsidian-tasks-plugin')) {
+interface TaskStatus {
+  symbol: string;
+  type: string;
+  nextStatusSymbol: string;
+}
+interface TaskOptions {
+  taskFormat?: string;
+  recurrenceOnNextLine?: boolean;
+  statusSettings?: { coreStatuses?: TaskStatus[]; customStatuses?: TaskStatus[] };
+}
+interface MetadataIntegrations {
+  plugins: {
+    enabledPlugins: Set<string>;
+    plugins: {
+      'obsidian-tasks-plugin'?: { apiV1?: { executeToggleTaskDoneCommand?(line: string, path: string): string } };
+      dataview?: { api?: { parse(value: unknown): import('src/components/types').PageDataValue } };
+    };
+  };
+  workspace: { editorSuggest: { suggests: { settings?: TaskOptions }[] } };
+}
+
+export function getTasksPlugin(app: App) {
+  if (!(app as typeof app & MetadataIntegrations).plugins.enabledPlugins.has('obsidian-tasks-plugin')) {
     return null;
   }
 
-  return (app as any).plugins.plugins['obsidian-tasks-plugin'];
+  return (app as typeof app & MetadataIntegrations).plugins.plugins['obsidian-tasks-plugin'];
 }
 
-function getTasksPluginSettings() {
-  return (app as any).workspace.editorSuggest.suggests.find(
-    (s: any) => s.settings && s.settings.taskFormat
+function getTasksPluginSettings(app: App) {
+  return (app as typeof app & MetadataIntegrations).workspace.editorSuggest.suggests.find(
+    (s) => s.settings && s.settings.taskFormat
   )?.settings;
 }
 
-export function getTaskStatusDone(): string {
-  const settings = getTasksPluginSettings();
+export function getTaskStatusDone(app: App): string {
+  const settings = getTasksPluginSettings(app);
   const statuses = settings?.statusSettings;
   if (!statuses) return 'x';
 
-  let done = statuses.coreStatuses?.find((s: any) => s.type === 'DONE');
-  if (!done) done = statuses.customStatuses?.find((s: any) => s.type === 'DONE');
+  let done = statuses.coreStatuses?.find((s) => s.type === 'DONE');
+  if (!done) done = statuses.customStatuses?.find((s) => s.type === 'DONE');
   if (!done) return 'x';
 
   return done.symbol;
 }
 
-export function getTaskStatusPreDone(): string {
-  const settings = getTasksPluginSettings();
+export function getTaskStatusPreDone(app: App): string {
+  const settings = getTasksPluginSettings(app);
   const statuses = settings?.statusSettings;
   if (!statuses) return ' ';
 
-  const done = getTaskStatusDone();
+  const done = getTaskStatusDone(app);
 
-  let preDone = statuses.coreStatuses?.find((s: any) => s.nextStatusSymbol === done);
-  if (!preDone) preDone = statuses.customStatuses?.find((s: any) => s.nextStatusSymbol === done);
+  let preDone = statuses.coreStatuses?.find((s) => s.nextStatusSymbol === done);
+  if (!preDone) preDone = statuses.customStatuses?.find((s) => s.nextStatusSymbol === done);
   if (!preDone) return ' ';
 
   return preDone.symbol;
 }
 
-export function toggleTaskString(item: string, file: TFile): string | null {
-  const plugin = getTasksPlugin();
+export function toggleTaskString(item: string, file: TFile, app: App): string | null {
+  const plugin = getTasksPlugin(app);
   if (!plugin) return null;
   return plugin.apiV1?.executeToggleTaskDoneCommand?.(item, file.path) ?? null;
 }
 
-export function toggleTask(item: Item, file: TFile): [string[], string[], number] | null {
-  const plugin = getTasksPlugin();
+export function toggleTask(item: Item, file: TFile, app: App): [string[], string[], number] | null {
+  const plugin = getTasksPlugin(app);
   if (!plugin) {
     return null;
   }
@@ -223,7 +244,7 @@ export function toggleTask(item: Item, file: TFile): [string[], string[], number
   const prefix = `- [${item.data.checkChar}] `;
   const originalLines = item.data.titleRaw.split(/\n\r?/g);
 
-  const taskSettings = getTasksPluginSettings();
+  const taskSettings = getTasksPluginSettings(app);
   const recurrenceOnNextLine = !!taskSettings?.recurrenceOnNextLine;
 
   let which = 0;
@@ -414,11 +435,12 @@ function extractSpecialTaskFields(line: string): InlineField[] {
 }
 
 export function extractInlineFields(
+  app: App,
   line: string,
   includeTaskFields: boolean = false
 ): InlineField[] | null {
-  const dv = getDataviewPlugin();
-  const tasks = getTasksPlugin();
+  const dv = getDataviewPlugin(app);
+  const tasks = getTasksPlugin(app);
 
   let fields: InlineField[] = [];
   if (dv) {
@@ -452,10 +474,10 @@ export function extractInlineFields(
   return filteredFields;
 }
 
-export function getDataviewPlugin() {
-  if (!(app as any).plugins.enabledPlugins.has('dataview')) {
+export function getDataviewPlugin(app: App) {
+  if (!(app as typeof app & MetadataIntegrations).plugins.enabledPlugins.has('dataview')) {
     return null;
   }
 
-  return (app as any).plugins.plugins['dataview'];
+  return (app as typeof app & MetadataIntegrations).plugins.plugins['dataview'];
 }

@@ -69,7 +69,7 @@ export const ItemCheckbox = memo(function ItemCheckbox({
       setCheckChar(cycleStatus);
       return;
     }
-    const updates = toggleTask(item, stateManager.file);
+    const updates = toggleTask(item, stateManager.file, stateManager.app);
     if (updates) {
       const [itemStrings, checkChars, thisIndex] = updates;
       const replacements: Item[] = itemStrings.map((str, i) => {
@@ -86,7 +86,7 @@ export const ItemCheckbox = memo(function ItemCheckbox({
           data: {
             checkChar: {
               $apply: (v) => {
-                return v === ' ' ? getTaskStatusDone() : ' ';
+                return v === ' ' ? getTaskStatusDone(stateManager.app) : ' ';
               },
             },
             $toggle: ['checked'],

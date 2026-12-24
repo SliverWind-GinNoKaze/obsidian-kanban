@@ -1,8 +1,8 @@
-import { App, TFile, moment } from 'obsidian';
+import { App, TFile, TagCache, moment } from 'obsidian';
 import { KanbanSettings } from 'src/Settings';
 import { StateManager } from 'src/StateManager';
 import { anyToString } from 'src/components/Item/MetadataTable';
-import { Board, FileMetadata, Item } from 'src/components/types';
+import { Board, FileMetadata, Item, PageDataValue } from 'src/components/types';
 import { defaultSort } from 'src/helpers/util';
 import { t } from 'src/lang/helpers';
 
@@ -74,25 +74,39 @@ export function getSearchValue(item: Item, stateManager: StateManager) {
   return searchValue.join(' ').toLocaleLowerCase();
 }
 
-export function getDataViewCache(app: App, linkedFile: TFile, sourceFile: TFile) {
+export interface DataviewApp {
+  plugins?: {
+    enabledPlugins?: Set<string>;
+    plugins?: {
+      dataview?: {
+        api?: {
+          page: (path: string, origin?: string) => Record<string, unknown> | undefined;
+        };
+      };
+    };
+  };
+}
+
+function getDataViewCache(app: App, linkedFile: TFile, sourceFile: TFile): Record<string, unknown> | undefined {
+  const dvApp = app as unknown as DataviewApp;
   if (
-    (app as any).plugins.enabledPlugins.has('dataview') &&
-    (app as any).plugins?.plugins?.dataview?.api
+    dvApp.plugins?.enabledPlugins?.has('dataview') &&
+    dvApp.plugins?.plugins?.dataview?.api
   ) {
-    return (app as any).plugins.plugins.dataview.api.page(linkedFile.path, sourceFile.path);
+    return dvApp.plugins.plugins.dataview.api.page(linkedFile.path, sourceFile.path);
   }
 }
 
-function getPageData(obj: any, path: string) {
+function getPageData(obj: Record<string, unknown> | null | undefined, path: string): unknown {
   if (!obj) return null;
   if (obj[path]) return obj[path];
 
   const split = path.split('.');
-  let ctx = obj;
+  let ctx: unknown = obj;
 
   for (const p of split) {
-    if (typeof ctx === 'object' && p in ctx) {
-      ctx = ctx[p];
+    if (ctx && typeof ctx === 'object' && p in ctx) {
+      ctx = (ctx as Record<string, unknown>)[p];
     } else {
       ctx = null;
       break;
@@ -139,9 +153,9 @@ export function getLinkedPageMetadata(
       let tags = cache?.tags || [];
 
       if (Array.isArray(cache?.frontmatter?.tags)) {
-        tags = [].concat(
+        tags = ([] as TagCache[]).concat(
           tags,
-          cache.frontmatter.tags.map((tag: string) => ({ tag: `#${tag}` }))
+          cache.frontmatter.tags.map((tag: string) => ({ tag: `#${tag}` } as TagCache))
         );
       }
 
@@ -191,7 +205,7 @@ export function getLinkedPageMetadata(
           }
         }
       } else if (Array.isArray(cacheVal)) {
-        cacheVal = cacheVal.map<any>((v, i) => {
+        cacheVal = cacheVal.map<unknown>((v, i) => {
           if (typeof v === 'string' && /^\[\[[^\]]+\]\]$/.test(v)) {
             const link = (cache.frontmatterLinks || []).find(
               (l) => l.key === k.metadataKey + '.' + i.toString()
@@ -213,7 +227,7 @@ export function getLinkedPageMetadata(
       order.push(k.metadataKey);
       metadata[k.metadataKey] = {
         ...k,
-        value: cacheVal,
+        value: cacheVal as PageDataValue,
       };
       haveData = true;
     } else if (
@@ -222,12 +236,12 @@ export function getLinkedPageMetadata(
       dataviewVal !== '' &&
       !(Array.isArray(dataviewVal) && dataviewVal.length === 0)
     ) {
-      const cachedValue = dataviewCache[k.metadataKey];
+      const cachedValue = dataviewCache?.[k.metadataKey];
 
       order.push(k.metadataKey);
       metadata[k.metadataKey] = {
         ...k,
-        value: cachedValue,
+        value: cachedValue as PageDataValue,
       };
       haveData = true;
     }

@@ -1,3 +1,4 @@
+import { Stat } from 'obsidian';
 import { fromMarkdown } from 'mdast-util-from-markdown';
 import { frontmatterFromMarkdown } from 'mdast-util-frontmatter';
 import { frontmatter } from 'micromark-extension-frontmatter';
@@ -15,7 +16,7 @@ import { tagExtension, tagFromMarkdown } from './extensions/tag';
 import { gfmTaskListItem, gfmTaskListItemFromMarkdown } from './extensions/taskList';
 import { FileAccessor } from './helpers/parser';
 
-function extractSettingsFooter(md: string) {
+function extractSettingsFooter(md: string): Record<string, unknown> | null {
   let hasEntered = false;
   let openTickCount = 0;
   let settingsEnd = -1;
@@ -36,7 +37,7 @@ function extractSettingsFooter(md: string) {
     }
 
     if (md[i] === '`' && md[i - 1] === '`' && md[i - 2] === '`' && /[\r\n]/.test(md[i - 3])) {
-      return JSON.parse(md.slice(i + 1, settingsEnd).trim());
+      return JSON.parse(md.slice(i + 1, settingsEnd).trim()) as Record<string, unknown>;
     }
   }
 }
@@ -82,8 +83,8 @@ function getMdastExtensions(stateManager: StateManager) {
       node.fileAccessor = {
         target: normalizedPath.root,
         isEmbed: true,
-        stats: file?.stat,
-      } as FileAccessor;
+        stats: file?.stat as Stat | undefined,
+      };
     }),
     genericWrappedFromMarkdown('wikilink', (text, node) => {
       if (!text) return;
@@ -98,7 +99,7 @@ function getMdastExtensions(stateManager: StateManager) {
       node.fileAccessor = {
         target: normalizedPath.root,
         isEmbed: false,
-      } as FileAccessor;
+      };
 
       if (file) {
         const metadata = getLinkedPageMetadata(stateManager, file);
@@ -128,7 +129,7 @@ function getMdastExtensions(stateManager: StateManager) {
         node.fileAccessor = {
           target: decodeURIComponent(node.url),
           isEmbed: false,
-        } as FileAccessor;
+        };
 
         if (file) {
           const metadata = getLinkedPageMetadata(stateManager, file);
@@ -146,26 +147,26 @@ function getMdastExtensions(stateManager: StateManager) {
 export function parseMarkdown(stateManager: StateManager, md: string) {
   const mdFrontmatter = readFrontmatter(md);
   if (!mdFrontmatter) throw new Error('Error parsing frontmatter');
-  const mdSettings = extractSettingsFooter(md);
+  const mdSettings = (extractSettingsFooter(md) ?? {}) as KanbanSettings & Record<string, unknown>;
   const { body, rules, onlySelected } = readBenchmark(md);
-  const settings = { ...mdSettings };
+  const settings: KanbanSettings & Record<string, unknown> = { ...mdSettings };
   if (rules) {
     settings.benchmark = rules;
     settings.benchmarkOnlySelected = onlySelected;
   } else if (settings.benchmark) {
     settings.benchmark = migrateBenchmark(settings.benchmark);
   }
-  const fileFrontmatter: Record<string, any> = {};
+  const fileFrontmatter: Record<string, string | number | Array<string | number>> = {};
 
   Object.keys(mdFrontmatter).forEach((key) => {
     if (key === frontmatterKey) {
       const val = getKanbanFormat(mdFrontmatter[key]);
       settings[key] = val;
-      fileFrontmatter[key] = mdFrontmatter[key];
+      fileFrontmatter[key] = mdFrontmatter[key] as string | number | Array<string | number>;
     } else if (settingKeyLookup.has(key as keyof KanbanSettings)) {
       settings[key] = mdFrontmatter[key];
     } else {
-      fileFrontmatter[key] = mdFrontmatter[key];
+      fileFrontmatter[key] = mdFrontmatter[key] as string | number | Array<string | number>;
     }
   });
 

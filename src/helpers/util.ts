@@ -10,7 +10,7 @@ export class PromiseCapability<T = void> {
   promise: Promise<T>;
 
   resolve: (data: T) => void;
-  reject: (reason?: any) => void;
+  reject: (reason?: Error) => void;
 
   settled = false;
 
@@ -23,13 +23,13 @@ export class PromiseCapability<T = void> {
 
       this.reject = (reason) => {
         this.settled = true;
-        reject(reason);
+        reject(reason instanceof Error ? reason : new Error(String(reason)));
       };
     });
   }
 }
 
-type QAble = () => Promise<any>;
+type QAble = () => Promise<unknown>;
 
 export class PromiseQueue {
   queue: Array<QAble> = [];
@@ -46,7 +46,7 @@ export class PromiseQueue {
     this.queue.push(item);
 
     if (!this.isRunning) {
-      this.run();
+      void this.run();
     }
   }
 
@@ -69,7 +69,7 @@ export class PromiseQueue {
 
       const now = performance.now();
       if (now - intervalStart > 50) {
-        await new Promise((res) => activeWindow.setTimeout(res));
+        await new Promise((res) => window.setTimeout(res));
         intervalStart = now;
       }
     }

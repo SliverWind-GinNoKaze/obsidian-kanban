@@ -1,11 +1,11 @@
-import { Extension as FromMarkdownExtension, Token } from 'mdast-util-from-markdown';
+import { CompileContext, Extension as FromMarkdownExtension, Token } from 'mdast-util-from-markdown';
 import { markdownLineEnding, markdownLineEndingOrSpace } from 'micromark-util-character';
 import { Effects, Extension, State } from 'micromark-util-types';
 
-import { getSelf } from './helpers';
+import { getSelf, KanbanMarker, WrappedName } from './helpers';
 
 export function genericWrappedExtension(
-  name: string,
+  name: WrappedName,
   startMarker: string,
   endMarker: string
 ): Extension {
@@ -19,15 +19,15 @@ export function genericWrappedExtension(
     function start(code: number) {
       if (code !== startMarker.charCodeAt(startMarkerCursor)) return nok(code);
 
-      effects.enter(name as any);
-      effects.enter(`${name}Marker` as any);
+      effects.enter(name);
+      effects.enter(`${name}Marker`);
 
       return consumeStart(code);
     }
 
     function consumeStart(code: number) {
       if (startMarkerCursor === startMarker.length) {
-        effects.exit(`${name}Marker` as any);
+        effects.exit(`${name}Marker`);
         return consumeData(code);
       }
 
@@ -46,17 +46,17 @@ export function genericWrappedExtension(
         return nok(code);
       }
 
-      effects.enter(`${name}Data` as any);
-      effects.enter(`${name}Target` as any);
+      effects.enter(`${name}Data`);
+      effects.enter(`${name}Target`);
       return consumeTarget(code);
     }
 
     function consumeTarget(code: number) {
       if (code === endMarker.charCodeAt(endMarkerCursor)) {
         if (!data) return nok(code);
-        effects.exit(`${name}Target` as any);
-        effects.exit(`${name}Data` as any);
-        effects.enter(`${name}Marker` as any);
+        effects.exit(`${name}Target`);
+        effects.exit(`${name}Data`);
+        effects.enter(`${name}Marker`);
         return consumeEnd(code);
       }
 
@@ -75,8 +75,8 @@ export function genericWrappedExtension(
 
     function consumeEnd(code: number) {
       if (endMarkerCursor === endMarker.length) {
-        effects.exit(`${name}Marker` as any);
-        effects.exit(name as any);
+        effects.exit(`${name}Marker`);
+        effects.exit(name);
         return ok(code);
       }
 
@@ -99,10 +99,10 @@ export function genericWrappedExtension(
 }
 
 export function genericWrappedFromMarkdown(
-  name: string,
-  process?: (str: string, curr: Record<string, any>) => void
+  name: WrappedName,
+  process?: (str: string, curr: KanbanMarker) => void
 ): FromMarkdownExtension {
-  function enterWrapped(token: Token) {
+  function enterWrapped(this: CompileContext, token: Token) {
     this.enter(
       {
         type: name,
@@ -112,18 +112,19 @@ export function genericWrappedFromMarkdown(
     );
   }
 
-  function exitWrappedTarget(token: Token) {
+  function exitWrappedTarget(this: CompileContext, token: Token) {
     const target = this.sliceSerialize(token);
     const current = getSelf(this.stack);
 
-    (current as any).value = target;
+    if (current.type !== name) return;
+    current.value = target;
 
     if (process) {
       process(target, current);
     }
   }
 
-  function exitWrapped(token: Token) {
+  function exitWrapped(this: CompileContext, token: Token) {
     this.exit(token);
   }
 

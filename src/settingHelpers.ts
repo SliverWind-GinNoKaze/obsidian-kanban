@@ -36,7 +36,7 @@ export function getTemplateChoices(app: App, folderStr?: string) {
     folder = app.vault.getRoot();
   }
 
-  Vault.recurseChildren(folder as TFolder, (f) => {
+  if (folder instanceof TFolder) Vault.recurseChildren(folder, (f) => {
     if (f instanceof TFile) {
       fileList.push({
         value: f.path,
@@ -148,7 +148,7 @@ export function createSearchSelect({
         }
 
         const onChange = (e: CustomEvent) => {
-          const val = e.detail.value;
+          const val = (e.detail as { value: string }).value;
 
           if (val) {
             manager.applySettingsUpdate({

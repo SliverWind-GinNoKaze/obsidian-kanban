@@ -48,7 +48,7 @@ export class ListFormat implements BaseFormat {
     const { ast, settings, frontmatter } = parseMarkdown(this.stateManager, md);
     const newBoard = astToUnhydratedBoard(this.stateManager, settings, frontmatter, ast, md);
     const { state } = this.stateManager;
-    const dv = getAPI();
+    const dv = getAPI() as { value?: { isObject: (v: unknown) => boolean; toString: (v: unknown) => string } } | undefined;
 
     if (!this.stateManager.hasError() && state) {
       const ops = diff(
@@ -57,16 +57,16 @@ export class ListFormat implements BaseFormat {
         (path) => {
           return generatedKeys.includes(path.last());
         },
-        (val: any) => {
-          if (!val) return String(val);
+        (val: unknown) => {
+          if (val === null || val === undefined) return '';
           if (val instanceof TFile) return val.path;
-          if (isPlainObject(val) || Array.isArray(val)) return String(val);
+          if (isPlainObject(val) || Array.isArray(val)) return JSON.stringify(val);
           if (dv && !dv.value.isObject(val)) return dv.value.toString(val);
-          return String(val);
+          return typeof val === "string" || typeof val === "number" || typeof val === "boolean" ? String(val) : JSON.stringify(val);
         }
       );
 
-      const patchedBoard = diffApply(state, ops) as Board;
+      const patchedBoard = diffApply(state, ops);
 
       return hydratePostOp(this.stateManager, patchedBoard, ops);
     }

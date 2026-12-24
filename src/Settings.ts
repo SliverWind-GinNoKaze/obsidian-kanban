@@ -193,7 +193,7 @@ export class SettingsManager {
     }, 1000);
   }
 
-  getSetting(key: keyof KanbanSettings, local: boolean) {
+  getSetting<K extends keyof KanbanSettings>(key: K, local: boolean): [KanbanSettings[K], KanbanSettings[K] | null] {
     if (local) {
       return [this.settings[key], this.plugin.settings[key]];
     }
@@ -233,9 +233,9 @@ export class SettingsManager {
             const [value, globalValue] = this.getSetting('show-checkboxes', local);
 
             if (value !== undefined) {
-              toggle.setValue(value as boolean);
+              toggle.setValue(value);
             } else if (globalValue !== undefined) {
-              toggle.setValue(globalValue as boolean);
+              toggle.setValue(globalValue);
             }
 
             toggle.onChange((newValue) => {
@@ -273,7 +273,7 @@ export class SettingsManager {
 
         const [value, globalValue] = this.getSetting('new-line-trigger', local);
 
-        dropdown.setValue((value as string) || (globalValue as string) || 'shift-enter');
+        dropdown.setValue((value) || (globalValue) || 'shift-enter');
         dropdown.onChange((value) => {
           this.applySettingsUpdate({
             'new-line-trigger': {
@@ -295,7 +295,7 @@ export class SettingsManager {
 
         const [value, globalValue] = this.getSetting('new-card-insertion-method', local);
 
-        dropdown.setValue((value as string) || (globalValue as string) || 'append');
+        dropdown.setValue((value) || (globalValue) || 'append');
         dropdown.onChange((value) => {
           this.applySettingsUpdate({
             'new-card-insertion-method': {
@@ -318,9 +318,9 @@ export class SettingsManager {
             const [value, globalValue] = this.getSetting('hide-card-count', local);
 
             if (value !== undefined) {
-              toggle.setValue(value as boolean);
+              toggle.setValue(value);
             } else if (globalValue !== undefined) {
-              toggle.setValue(globalValue as boolean);
+              toggle.setValue(globalValue);
             }
 
             toggle.onChange((newValue) => {
@@ -386,7 +386,7 @@ export class SettingsManager {
           toggleComponent = toggle;
 
           const [value, globalValue] = this.getSetting('full-list-lane-width', local);
-          toggle.setValue((value ?? globalValue ?? true) as boolean);
+          toggle.setValue((value ?? globalValue ?? true));
 
           toggle.onChange((newValue) => {
             this.applySettingsUpdate({
@@ -401,7 +401,7 @@ export class SettingsManager {
             .setTooltip(t('Reset to default'))
             .onClick(() => {
               const [, globalValue] = this.getSetting('full-list-lane-width', local);
-              toggleComponent.setValue((globalValue ?? true) as boolean);
+              toggleComponent.setValue((globalValue ?? true));
 
               this.applySettingsUpdate({
                 $unset: ['full-list-lane-width'],
@@ -495,9 +495,9 @@ export class SettingsManager {
             const [value, globalValue] = this.getSetting('move-tags', local);
 
             if (value !== undefined) {
-              toggle.setValue(value as boolean);
+              toggle.setValue(value);
             } else if (globalValue !== undefined) {
-              toggle.setValue(globalValue as boolean);
+              toggle.setValue(globalValue);
             }
 
             toggle.onChange((newValue) => {
@@ -535,7 +535,7 @@ export class SettingsManager {
 
         const [value, globalValue] = this.getSetting('tag-action', local);
 
-        dropdown.setValue((value as string) || (globalValue as string) || 'obsidian');
+        dropdown.setValue((value) || (globalValue) || 'obsidian');
         dropdown.onChange((value) => {
           this.applySettingsUpdate({
             'tag-action': {
@@ -548,7 +548,7 @@ export class SettingsManager {
     new Setting(contentEl).then((setting) => {
       const [value, globalValue] = this.getSetting('tag-sort', local);
 
-      const keys: TagSortSetting[] = ((value || globalValue || []) as TagSort[]).map((k) => {
+      const keys: TagSortSetting[] = ((value || globalValue || [])).map((k) => {
         return {
           ...TagSortSettingTemplate,
           id: generateInstanceId(),
@@ -574,7 +574,7 @@ export class SettingsManager {
     new Setting(contentEl).then((setting) => {
       const [value] = this.getSetting('tag-colors', local);
 
-      const keys: TagColorSetting[] = ((value || []) as TagColor[]).map((k) => {
+      const keys: TagColorSetting[] = ((value || [])).map((k) => {
         return {
           ...TagColorSettingTemplate,
           id: generateInstanceId(),
@@ -614,9 +614,9 @@ export class SettingsManager {
             const [value, globalValue] = this.getSetting('move-dates', local);
 
             if (value !== undefined) {
-              toggle.setValue(value as boolean);
+              toggle.setValue(value);
             } else if (globalValue !== undefined) {
-              toggle.setValue(globalValue as boolean);
+              toggle.setValue(globalValue);
             }
 
             toggle.onChange((newValue) => {
@@ -632,7 +632,7 @@ export class SettingsManager {
               .setTooltip(t('Reset to default'))
               .onClick(() => {
                 const [, globalValue] = this.getSetting('move-dates', local);
-                toggleComponent.setValue((globalValue as boolean) ?? true);
+                toggleComponent.setValue((globalValue) ?? true);
 
                 this.applySettingsUpdate({
                   $unset: ['move-dates'],
@@ -648,10 +648,10 @@ export class SettingsManager {
         const [value, globalValue] = this.getSetting('date-trigger', local);
 
         if (value || globalValue) {
-          text.setValue((value || globalValue) as string);
+          text.setValue((value || globalValue));
         }
 
-        text.setPlaceholder((globalValue as string) || defaultDateTrigger);
+        text.setPlaceholder((globalValue) || defaultDateTrigger);
 
         text.onChange((newValue) => {
           if (newValue) {
@@ -675,10 +675,10 @@ export class SettingsManager {
         const [value, globalValue] = this.getSetting('time-trigger', local);
 
         if (value || globalValue) {
-          text.setValue((value || globalValue) as string);
+          text.setValue((value || globalValue));
         }
 
-        text.setPlaceholder((globalValue as string) || defaultTimeTrigger);
+        text.setPlaceholder((globalValue) || defaultTimeTrigger);
 
         text.onChange((newValue) => {
           if (newValue) {
@@ -726,7 +726,7 @@ export class SettingsManager {
         mf.setDefaultFormat(defaultFormat);
 
         if (value || globalValue) {
-          mf.setValue((value || globalValue) as string);
+          mf.setValue((value || globalValue));
         }
 
         mf.onChange((newValue) => {
@@ -774,7 +774,7 @@ export class SettingsManager {
         mf.setDefaultFormat(defaultFormat);
 
         if (value || globalValue) {
-          mf.setValue((value || globalValue) as string);
+          mf.setValue((value || globalValue));
         }
 
         mf.onChange((newValue) => {
@@ -824,7 +824,7 @@ export class SettingsManager {
         mf.setDefaultFormat(defaultFormat);
 
         if (value || globalValue) {
-          mf.setValue((value || globalValue) as string);
+          mf.setValue((value || globalValue));
         }
 
         mf.onChange((newValue) => {
@@ -860,9 +860,9 @@ export class SettingsManager {
             const [value, globalValue] = this.getSetting('show-relative-date', local);
 
             if (value !== undefined) {
-              toggle.setValue(value as boolean);
+              toggle.setValue(value);
             } else if (globalValue !== undefined) {
-              toggle.setValue(globalValue as boolean);
+              toggle.setValue(globalValue);
             }
 
             toggle.onChange((newValue) => {
@@ -900,9 +900,9 @@ export class SettingsManager {
             const [value, globalValue] = this.getSetting('link-date-to-daily-note', local);
 
             if (value !== undefined) {
-              toggle.setValue(value as boolean);
+              toggle.setValue(value);
             } else if (globalValue !== undefined) {
-              toggle.setValue(globalValue as boolean);
+              toggle.setValue(globalValue);
             }
 
             toggle.onChange((newValue) => {
@@ -930,7 +930,7 @@ export class SettingsManager {
     new Setting(contentEl).then((setting) => {
       const [value] = this.getSetting('date-colors', local);
 
-      const keys: DateColorSetting[] = ((value || []) as DateColor[]).map((k) => {
+      const keys: DateColorSetting[] = ((value || [])).map((k) => {
         return {
           ...DateColorSettingTemplate,
           id: generateInstanceId(),
@@ -983,9 +983,9 @@ export class SettingsManager {
             const [value, globalValue] = this.getSetting('archive-with-date', local);
 
             if (value !== undefined) {
-              toggle.setValue(value as boolean);
+              toggle.setValue(value);
             } else if (globalValue !== undefined) {
-              toggle.setValue(globalValue as boolean);
+              toggle.setValue(globalValue);
             }
 
             toggle.onChange((newValue) => {
@@ -1027,9 +1027,9 @@ export class SettingsManager {
             const [value, globalValue] = this.getSetting('append-archive-date', local);
 
             if (value !== undefined) {
-              toggle.setValue(value as boolean);
+              toggle.setValue(value);
             } else if (globalValue !== undefined) {
-              toggle.setValue(globalValue as boolean);
+              toggle.setValue(globalValue);
             }
 
             toggle.onChange((newValue) => {
@@ -1061,7 +1061,7 @@ export class SettingsManager {
         const [value, globalValue] = this.getSetting('archive-date-separator', local);
 
         text.inputEl.placeholder = globalValue ? `${globalValue} (default)` : '';
-        text.inputEl.value = value ? (value as string) : '';
+        text.inputEl.value = value ? (value) : '';
 
         text.onChange((val) => {
           if (val) {
@@ -1115,7 +1115,7 @@ export class SettingsManager {
         mf.setDefaultFormat(defaultFormat);
 
         if (value || globalValue) {
-          mf.setValue((value || globalValue) as string);
+          mf.setValue((value || globalValue));
         }
 
         mf.onChange((newValue) => {
@@ -1206,7 +1206,7 @@ export class SettingsManager {
             .setTooltip(t('Reset to default'))
             .onClick(() => {
               const [, globalValue] = this.getSetting('inline-metadata-position', local);
-              input.setValue((globalValue as string) || defaultMetadataPosition);
+              input.setValue((globalValue) || defaultMetadataPosition);
 
               this.applySettingsUpdate({
                 $unset: ['inline-metadata-position'],
@@ -1232,9 +1232,9 @@ export class SettingsManager {
             const [value, globalValue] = this.getSetting('move-task-metadata', local);
 
             if (value !== undefined) {
-              toggle.setValue(value as boolean);
+              toggle.setValue(value);
             } else if (globalValue !== undefined) {
-              toggle.setValue(globalValue as boolean);
+              toggle.setValue(globalValue);
             }
 
             toggle.onChange((newValue) => {
@@ -1250,7 +1250,7 @@ export class SettingsManager {
               .setTooltip(t('Reset to default'))
               .onClick(() => {
                 const [, globalValue] = this.getSetting('move-task-metadata', local);
-                toggleComponent.setValue((globalValue as boolean) ?? true);
+                toggleComponent.setValue((globalValue) ?? true);
 
                 this.applySettingsUpdate({
                   $unset: ['move-task-metadata'],
@@ -1273,7 +1273,7 @@ export class SettingsManager {
 
       const [value] = this.getSetting('metadata-keys', local);
 
-      const keys: MetadataSetting[] = ((value as DataKey[]) || ([] as DataKey[])).map((k) => {
+      const keys: MetadataSetting[] = ((value) || ([] as DataKey[])).map((k) => {
         return {
           ...MetadataSettingTemplate,
           id: generateInstanceId(),
@@ -1305,7 +1305,7 @@ export class SettingsManager {
         dropdown
           .addOption('builtin', t('Built-in status grid'))
           .addOption('external', t('External plugins'))
-          .setValue((value ?? globalValue ?? 'builtin') as string)
+          .setValue((value ?? globalValue ?? 'builtin'))
           .onChange((value) => {
             this.applySettingsUpdate({
               'checkbox-controller': { $set: value === 'external' ? 'external' : 'builtin' },
@@ -1341,7 +1341,7 @@ export class SettingsManager {
       .addToggle((toggle) => {
         progressToggle = toggle;
         const [value, globalValue] = this.getSetting('show-lane-progress', local);
-        toggle.setValue((value ?? globalValue ?? true) as boolean);
+        toggle.setValue((value ?? globalValue ?? true));
         toggle.onChange((newValue) => {
           this.applySettingsUpdate({ 'show-lane-progress': { $set: newValue } });
         });
@@ -1353,7 +1353,7 @@ export class SettingsManager {
           .onClick(() => {
             this.applySettingsUpdate({ $unset: ['show-lane-progress'] });
             const [, globalValue] = this.getSetting('show-lane-progress', local);
-            progressToggle.setValue((globalValue ?? true) as boolean);
+            progressToggle.setValue((globalValue ?? true));
           });
       });
 
@@ -1369,9 +1369,9 @@ export class SettingsManager {
           const [value, globalValue] = this.getSetting('show-add-list', local);
 
           if (value !== undefined && value !== null) {
-            toggle.setValue(value as boolean);
+            toggle.setValue(value);
           } else if (globalValue !== undefined && globalValue !== null) {
-            toggle.setValue(globalValue as boolean);
+            toggle.setValue(globalValue);
           } else {
             // default
             toggle.setValue(true);
@@ -1409,9 +1409,9 @@ export class SettingsManager {
           const [value, globalValue] = this.getSetting('show-archive-all', local);
 
           if (value !== undefined && value !== null) {
-            toggle.setValue(value as boolean);
+            toggle.setValue(value);
           } else if (globalValue !== undefined && globalValue !== null) {
-            toggle.setValue(globalValue as boolean);
+            toggle.setValue(globalValue);
           } else {
             // default
             toggle.setValue(true);
@@ -1449,9 +1449,9 @@ export class SettingsManager {
           const [value, globalValue] = this.getSetting('show-view-as-markdown', local);
 
           if (value !== undefined && value !== null) {
-            toggle.setValue(value as boolean);
+            toggle.setValue(value);
           } else if (globalValue !== undefined && globalValue !== null) {
-            toggle.setValue(globalValue as boolean);
+            toggle.setValue(globalValue);
           } else {
             // default
             toggle.setValue(true);
@@ -1489,9 +1489,9 @@ export class SettingsManager {
           const [value, globalValue] = this.getSetting('show-board-settings', local);
 
           if (value !== undefined && value !== null) {
-            toggle.setValue(value as boolean);
+            toggle.setValue(value);
           } else if (globalValue !== undefined && globalValue !== null) {
-            toggle.setValue(globalValue as boolean);
+            toggle.setValue(globalValue);
           } else {
             // default
             toggle.setValue(true);
@@ -1529,9 +1529,9 @@ export class SettingsManager {
           const [value, globalValue] = this.getSetting('show-search', local);
 
           if (value !== undefined && value !== null) {
-            toggle.setValue(value as boolean);
+            toggle.setValue(value);
           } else if (globalValue !== undefined && globalValue !== null) {
-            toggle.setValue(globalValue as boolean);
+            toggle.setValue(globalValue);
           } else {
             // default
             toggle.setValue(true);
@@ -1569,9 +1569,9 @@ export class SettingsManager {
           const [value, globalValue] = this.getSetting('show-set-view', local);
 
           if (value !== undefined && value !== null) {
-            toggle.setValue(value as boolean);
+            toggle.setValue(value);
           } else if (globalValue !== undefined && globalValue !== null) {
-            toggle.setValue(globalValue as boolean);
+            toggle.setValue(globalValue);
           } else {
             // default
             toggle.setValue(true);

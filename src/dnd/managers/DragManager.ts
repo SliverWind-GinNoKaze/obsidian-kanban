@@ -128,8 +128,7 @@ export class DragManager {
     this.calculateDragIntersect();
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  dragEnd(e: PointerEvent) {
+  dragEnd() {
     // 即使某个监听器抛错也要清空拖拽状态，避免看板永久卡住。
     // Clear drag state even if a listener throws so the board never locks up.
     try {
@@ -255,7 +254,7 @@ export class DragManager {
       const [scrollEntity, scrollStrength] = this.scrollIntersection;
       const scrollEntityData = scrollEntity.getData();
       const scrollEntityId = scrollEntity.entityId;
-      const scrollEntitySide = scrollEntityData.side;
+      const scrollEntitySide = scrollEntityData.side as Side;
 
       this.emitter.emit(
         'endDragScroll',
@@ -279,7 +278,7 @@ export class DragManager {
       const [scrollEntity, scrollStrength] = scrollIntersection;
       const scrollEntityData = scrollEntity.getData();
       const scrollEntityId = scrollEntity.entityId;
-      const scrollEntitySide = scrollEntityData.side;
+      const scrollEntitySide = scrollEntityData.side as Side;
 
       this.emitter.emit(
         'beginDragScroll',
@@ -302,7 +301,7 @@ export class DragManager {
       const [scrollEntity, scrollStrength] = scrollIntersection;
       const scrollEntityData = scrollEntity.getData();
       const scrollEntityId = scrollEntity.entityId;
-      const scrollEntitySide = scrollEntityData.side;
+      const scrollEntitySide = scrollEntityData.side as Side;
 
       this.emitter.emit(
         'updateDragScroll',
@@ -470,7 +469,7 @@ export function useDragHandle(
         }
       });
 
-      const finishDrag = (e?: PointerEvent) => {
+      const finishDrag = () => {
         if (finished) return;
         finished = true;
         const wasDragging = isDragging;
@@ -479,13 +478,13 @@ export function useDragHandle(
         // 只在确实开始拖拽后发送 dragEnd，避免普通点击污染拖拽状态。
         // Emit dragEnd only for real drags so plain clicks cannot corrupt drag state.
         if (wasDragging) {
-          dndManager.dragManager.dragEnd(e ?? initialEvent);
+          dndManager.dragManager.dragEnd();
         }
       };
 
       const onEnd = (e: PointerEvent) => {
         if (e.pointerId !== pointerId) return;
-        finishDrag(e);
+        finishDrag();
       };
 
       // 失去窗口焦点时可能收不到 pointerup，主动收尾避免幽灵拖拽。
@@ -535,7 +534,7 @@ export function createHTMLDndHandlers(stateManager: StateManager) {
       dndManager.dragManager.dragEndHTML(
         e,
         stateManager.getAView().id,
-        await handleDragOrPaste(stateManager, e, activeWindow as Window & typeof globalThis),
+        await handleDragOrPaste(stateManager, e),
         false
       );
     },

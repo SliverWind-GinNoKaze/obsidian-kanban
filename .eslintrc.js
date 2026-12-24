@@ -39,6 +39,8 @@ module.exports = {
     '@typescript-eslint/no-inferrable-types': 'off',
     'react/no-unescaped-entities': 'off',
     'react/prop-types': 'off',
+    // Preact uses the native dblclick event name.
+    'react/no-unknown-property': ['error', { ignore: ['onDblClick'] }],
     'react/react-in-jsx-scope': 'off',
     'linebreak-style': ['error', 'unix'],
     indent: 'off',

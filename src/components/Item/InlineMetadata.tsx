@@ -27,7 +27,7 @@ export function InlineMetadata({ item, stateManager }: InlineMetadataProps) {
 
   if (!inlineMetadata || (!showInlineMetadata && !showTaskMetadata)) return null;
 
-  const dataview = getDataviewPlugin();
+  const dataview = getDataviewPlugin(stateManager.app);
 
   return (
     <span className={c('item-task-metadata')}>
@@ -42,7 +42,7 @@ export function InlineMetadata({ item, stateManager }: InlineMetadataProps) {
         const isEmoji = m.wrapping === 'emoji-shorthand';
         const val = dataview?.api?.parse(value) ?? value;
         const isEmojiPriority = isEmoji && key === 'priority';
-        const isDate = !!val?.ts;
+        const isDate = typeof val === 'object' && val !== null && 'ts' in val && !!val.ts;
         const classNameSlug = key.replace(/[^a-zA-Z0-9_]/g, '-');
 
         let label = '';

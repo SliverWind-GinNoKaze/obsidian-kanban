@@ -1,5 +1,8 @@
+import type { EditorConstructor } from './components/Editor/MarkdownEditor';
 import { around } from 'monkey-around';
 import {
+  App,
+  Command,
   MarkdownView,
   Notice,
   Platform,
@@ -23,14 +26,30 @@ import { archiveViewIcon, registerKanbanIcons } from './icons';
 import { t } from './lang/helpers';
 import { basicFrontmatter, frontmatterKey } from './parsers/common';
 
+declare module 'obsidian' {
+  interface WorkspaceLeaf { id: string; }
+  interface MetadataCache {
+    on(name: 'dataview:metadata-change', callback: (type: string, file: TFile) => void): import('obsidian').EventRef;
+    on(name: 'dataview:api-ready', callback: () => void): import('obsidian').EventRef;
+  }
+}
 interface WindowRegistry {
   viewMap: Map<string, KanbanView>;
   viewStateReceivers: Array<(views: KanbanView[]) => void>;
   appRoot: HTMLElement;
 }
 
-function getEditorClass(app: any) {
-  const md = app.embedRegistry.embedByExtension.md(
+type MarkdownEmbed = import('obsidian').Component & {
+  editable: boolean;
+  editMode: object;
+  showEditor(): void;
+}
+interface EditorRegistry {
+  embedByExtension: {md(options: {app: App;containerEl: HTMLElement;state: object}, file: TFile | null, subpath: string): MarkdownEmbed};
+}
+
+function getEditorClass(app: App): EditorConstructor {
+  const md = (app as App & { embedRegistry: EditorRegistry }).embedRegistry.embedByExtension.md(
     { app: app, containerEl: createDiv(), state: {} },
     null,
     ''
@@ -40,7 +59,8 @@ function getEditorClass(app: any) {
   md.editable = true;
   md.showEditor();
 
-  const MarkdownEditor = Object.getPrototypeOf(Object.getPrototypeOf(md.editMode)).constructor;
+  const base = Reflect.getPrototypeOf(Reflect.getPrototypeOf(md.editMode));
+  const MarkdownEditor = base.constructor as EditorConstructor;
 
   md.unload();
 
@@ -63,7 +83,7 @@ export default class KanbanPlugin extends Plugin {
   isShiftPressed: boolean = false;
 
   async loadSettings() {
-    this.settings = Object.assign({}, await this.loadData());
+    this.settings = Object.assign({}, (await this.loadData()) as KanbanSettings | undefined);
   }
 
   async saveSettings() {
@@ -72,10 +92,10 @@ export default class KanbanPlugin extends Plugin {
 
   unload(): void {
     super.unload();
-    Promise.all(
+    void Promise.all(
       this.app.workspace.getLeavesOfType(kanbanViewType).map((leaf) => {
-        this.kanbanFileModes[(leaf as any).id] = 'markdown';
-        return this.setMarkdownView(leaf);
+        this.kanbanFileModes[leaf.id] = 'markdown';
+        return void this.setMarkdownView(leaf);
       })
     );
   }
@@ -95,11 +115,9 @@ export default class KanbanPlugin extends Plugin {
     this.stateManagers.clear();
     this.windowRegistry.clear();
     this.kanbanFileModes = {};
-
-    (this.app.workspace as any).unregisterHoverLinkSource(frontmatterKey);
   }
 
-  MarkdownEditor: any;
+  MarkdownEditor: EditorConstructor;
 
   async onload() {
     registerKanbanIcons();
@@ -111,19 +129,19 @@ export default class KanbanPlugin extends Plugin {
     this.registerEditorSuggest(new DateSuggest(this.app, this));
 
     this.registerEvent(
-      this.app.workspace.on('window-open', (_: any, win: Window) => {
+      this.app.workspace.on('window-open', (_, win: Window) => {
         this.mount(win);
       })
     );
 
     this.registerEvent(
-      this.app.workspace.on('window-close', (_: any, win: Window) => {
+      this.app.workspace.on('window-close', (_, win: Window) => {
         this.unmount(win);
       })
     );
 
     this.settingsTab = new KanbanSettingsTab(this, {
-      onSettingsChange: async (newSettings) => {
+      onSettingsChange: (newSettings) => { void (async () => {
         this.settings = newSettings;
         await this.saveSettings();
 
@@ -131,7 +149,7 @@ export default class KanbanPlugin extends Plugin {
         this.stateManagers.forEach((stateManager) => {
           stateManager.forceRefresh();
         });
-      },
+      })(); },
     });
 
     this.addSettingTab(this.settingsTab);
@@ -167,7 +185,7 @@ export default class KanbanPlugin extends Plugin {
     // Mount an empty component to start; views will be added as we go
     this.mount(window);
 
-    (this.app.workspace as any).floatingSplit?.children?.forEach((c: any) => {
+    (this.app.workspace as App['workspace'] & { floatingSplit?: { children: { win: Window }[] } }).floatingSplit?.children?.forEach((c) => {
       this.mount(c.win);
     });
 
@@ -175,7 +193,7 @@ export default class KanbanPlugin extends Plugin {
     this.registerDomEvent(window, 'keyup', this.handleShift);
 
     this.addRibbonIcon(kanbanIcon, t('Create new board'), () => {
-      this.newKanban();
+      void this.newKanban();
     });
   }
 
@@ -254,7 +272,7 @@ export default class KanbanPlugin extends Plugin {
     const file = view.file;
 
     if (this.stateManagers.has(file)) {
-      this.stateManagers.get(file).registerView(view, data, shouldParseData);
+      void this.stateManagers.get(file).registerView(view, data, shouldParseData);
     } else {
       this.stateManagers.set(
         file,
@@ -298,7 +316,7 @@ export default class KanbanPlugin extends Plugin {
     }
 
     const reg = this.windowRegistry.get(win);
-    const oldId = `${(view.leaf as any).id}:::${oldPath}`;
+    const oldId = `${view.leaf.id}:::${oldPath}`;
 
     if (reg.viewMap.has(oldId)) {
       reg.viewMap.delete(oldId);
@@ -351,12 +369,12 @@ export default class KanbanPlugin extends Plugin {
   }
 
   async setMarkdownView(leaf: WorkspaceLeaf, focus: boolean = true) {
-    const state = leaf.view.getState();
-    this.kanbanFileModes[(leaf as any).id || state.file] = 'markdown';
+    const state = leaf.view.getState() as {file?: string};
+    this.kanbanFileModes[leaf.id || state.file] = 'markdown';
     await leaf.setViewState(
       {
         type: 'markdown',
-        state: leaf.view.getState(),
+        state,
         popstate: true,
       } as ViewState,
       { focus }
@@ -364,11 +382,11 @@ export default class KanbanPlugin extends Plugin {
   }
 
   async setKanbanView(leaf: WorkspaceLeaf) {
-    const state = leaf.view.getState();
-    this.kanbanFileModes[(leaf as any).id || state.file] = kanbanViewType;
+    const state = leaf.view.getState() as {file?: string};
+    this.kanbanFileModes[leaf.id || state.file] = kanbanViewType;
     await leaf.setViewState({
       type: kanbanViewType,
-      state: leaf.view.getState(),
+      state,
       popstate: true,
     } as ViewState);
   }
@@ -426,10 +444,10 @@ export default class KanbanPlugin extends Plugin {
   async newKanban(folder?: TFolder) {
     const targetFolder = folder
       ? folder
-      : this.app.fileManager.getNewFileParent(app.workspace.getActiveFile()?.path || '');
+      : this.app.fileManager.getNewFileParent(this.app.workspace.getActiveFile()?.path || '');
 
     try {
-      const kanban: TFile = await (app.fileManager as any).createNewMarkdownFile(
+      const kanban: TFile = await (this.app.fileManager as App['fileManager'] & {createNewMarkdownFile(folder: TFolder, name: string): Promise<TFile>}).createNewMarkdownFile(
         targetFolder,
         t('Untitled Kanban')
       );
@@ -491,8 +509,8 @@ export default class KanbanPlugin extends Plugin {
                 .setIcon(kanbanIcon)
                 .setSection('view-actions')
                 .onClick(() => {
-                  this.kanbanFileModes[(leaf as any).id || file.path] = kanbanViewType;
-                  this.setKanbanView(leaf);
+                  this.kanbanFileModes[leaf.id || file.path] = kanbanViewType;
+                  void this.setKanbanView(leaf);
                 });
             });
 
@@ -552,8 +570,8 @@ export default class KanbanPlugin extends Plugin {
                 .setIcon(kanbanIcon)
                 .setSection('pane')
                 .onClick(() => {
-                  this.kanbanFileModes[(leaf as any).id || file.path] = 'markdown';
-                  this.setMarkdownView(leaf);
+                  this.kanbanFileModes[leaf.id || file.path] = 'markdown';
+                  void this.setMarkdownView(leaf);
                 });
             });
           }
@@ -578,7 +596,7 @@ export default class KanbanPlugin extends Plugin {
                   .setIcon('lucide-archive')
                   .setSection('pane')
                   .onClick(() => {
-                    stateManager.archiveCompletedCards();
+                    void stateManager.archiveCompletedCards();
                   });
               })
               .addItem((item) =>
@@ -595,8 +613,8 @@ export default class KanbanPlugin extends Plugin {
     );
 
     this.registerEvent(
-      app.vault.on('rename', (file, oldPath) => {
-        const kanbanLeaves = app.workspace.getLeavesOfType(kanbanViewType);
+      this.app.vault.on('rename', (file, oldPath) => {
+        const kanbanLeaves = this.app.workspace.getLeavesOfType(kanbanViewType);
 
         kanbanLeaves.forEach((leaf) => {
           (leaf.view as KanbanView).handleRename(file.path, oldPath);
@@ -617,7 +635,7 @@ export default class KanbanPlugin extends Plugin {
     );
 
     this.registerEvent(
-      app.vault.on('modify', (file) => {
+      this.app.vault.on('modify', (file) => {
         if (file instanceof TFile) {
           notifyFileChange(file);
         }
@@ -625,26 +643,26 @@ export default class KanbanPlugin extends Plugin {
     );
 
     this.registerEvent(
-      app.metadataCache.on('changed', (file) => {
+      this.app.metadataCache.on('changed', (file) => {
         notifyFileChange(file);
       })
     );
 
     this.registerEvent(
-      (app as any).metadataCache.on('dataview:metadata-change', (_: any, file: TFile) => {
+      this.app.metadataCache.on('dataview:metadata-change', (_, file: TFile) => {
         notifyFileChange(file);
       })
     );
 
     this.registerEvent(
-      (app as any).metadataCache.on('dataview:api-ready', () => {
+      this.app.metadataCache.on('dataview:api-ready', () => {
         this.stateManagers.forEach((manager) => {
           manager.forceRefresh();
         });
       })
     );
 
-    (app.workspace as any).registerHoverLinkSource(frontmatterKey, {
+    this.registerHoverLinkSource(frontmatterKey, {
       display: 'Kanban',
       defaultMod: true,
     });
@@ -682,12 +700,12 @@ export default class KanbanPlugin extends Plugin {
       id: 'archive-completed-cards',
       name: t('Archive completed cards in active board'),
       checkCallback: (checking) => {
-        const activeView = app.workspace.getActiveViewOfType(KanbanView);
+        const activeView = this.app.workspace.getActiveViewOfType(KanbanView);
 
         if (!activeView) return false;
         if (checking) return true;
 
-        this.stateManagers.get(activeView.file).archiveCompletedCards();
+        void this.stateManagers.get(activeView.file).archiveCompletedCards();
       },
     });
 
@@ -716,7 +734,7 @@ export default class KanbanPlugin extends Plugin {
       id: 'convert-to-kanban',
       name: t('Convert empty note to Kanban'),
       checkCallback: (checking) => {
-        const activeView = app.workspace.getActiveViewOfType(MarkdownView);
+        const activeView = this.app.workspace.getActiveViewOfType(MarkdownView);
 
         if (!activeView) return false;
 
@@ -724,10 +742,10 @@ export default class KanbanPlugin extends Plugin {
 
         if (checking) return isFileEmpty;
         if (isFileEmpty) {
-          app.vault
+          this.app.vault
             .modify(activeView.file, basicFrontmatter)
             .then(() => {
-              this.setKanbanView(activeView.leaf);
+              void this.setKanbanView(activeView.leaf);
             })
             .catch((e) => console.error(e));
         }
@@ -738,7 +756,7 @@ export default class KanbanPlugin extends Plugin {
       id: 'add-kanban-lane',
       name: t('Add a list'),
       checkCallback: (checking) => {
-        const view = app.workspace.getActiveViewOfType(KanbanView);
+        const view = this.app.workspace.getActiveViewOfType(KanbanView);
 
         if (checking) {
           return view && view instanceof KanbanView;
@@ -754,7 +772,7 @@ export default class KanbanPlugin extends Plugin {
       id: 'view-board',
       name: t('View as board'),
       checkCallback: (checking) => {
-        const view = app.workspace.getActiveViewOfType(KanbanView);
+        const view = this.app.workspace.getActiveViewOfType(KanbanView);
 
         if (checking) {
           return view && view instanceof KanbanView;
@@ -770,7 +788,7 @@ export default class KanbanPlugin extends Plugin {
       id: 'view-table',
       name: t('View as table'),
       checkCallback: (checking) => {
-        const view = app.workspace.getActiveViewOfType(KanbanView);
+        const view = this.app.workspace.getActiveViewOfType(KanbanView);
 
         if (checking) {
           return view && view instanceof KanbanView;
@@ -786,7 +804,7 @@ export default class KanbanPlugin extends Plugin {
       id: 'view-list',
       name: t('View as list'),
       checkCallback: (checking) => {
-        const view = app.workspace.getActiveViewOfType(KanbanView);
+        const view = this.app.workspace.getActiveViewOfType(KanbanView);
 
         if (checking) {
           return view && view instanceof KanbanView;
@@ -802,7 +820,7 @@ export default class KanbanPlugin extends Plugin {
       id: 'open-board-settings',
       name: t('Open board settings'),
       checkCallback: (checking) => {
-        const view = app.workspace.getActiveViewOfType(KanbanView);
+        const view = this.app.workspace.getActiveViewOfType(KanbanView);
 
         if (!view) return false;
         if (checking) return true;
@@ -812,33 +830,31 @@ export default class KanbanPlugin extends Plugin {
     });
   }
 
-  registerMonkeyPatches() {
-    const self = this;
-
-    this.app.workspace.onLayoutReady(() => {
-      this.register(
-        around((app as any).commands, {
+  registerMonkeyPatches(plugin: KanbanPlugin = this) {
+    
+    plugin.app.workspace.onLayoutReady(() => {
+      plugin.register(
+        around((this.app as App & {commands:{executeCommand(command:Command): boolean}}).commands, {
           executeCommand(next) {
-            return function (command: any) {
-              const view = app.workspace.getActiveViewOfType(KanbanView);
+            return function (this: unknown, command: Command) {
+              const view = plugin.app.workspace.getActiveViewOfType(KanbanView);
 
               if (view && command?.id) {
                 view.emitter.emit('hotkey', { commandId: command.id });
               }
 
-              return next.call(this, command);
+              return next.call(this, command) as boolean;
             };
           },
         })
       );
     });
 
-    this.register(
-      around(this.app.workspace, {
-        // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-        // @ts-ignore
+    plugin.register(
+      around(plugin.app.workspace, {
+        // @ts-expect-error -- The workspace wrapper forwards both setActiveLeaf overloads.
         setActiveLeaf(next) {
-          return function (...args) {
+          return function (this: App['workspace'], ...args) {
             next.apply(this, args);
             const view = this.getActiveViewOfType(KanbanView);
             if (view?.activeEditor) {
@@ -850,35 +866,36 @@ export default class KanbanPlugin extends Plugin {
     );
 
     // Monkey patch WorkspaceLeaf to open Kanbans with KanbanView by default
-    this.register(
+    plugin.register(
       around(WorkspaceLeaf.prototype, {
         // Kanbans can be viewed as markdown or kanban, and we keep track of the mode
         // while the file is open. When the file closes, we no longer need to keep track of it.
         detach(next) {
-          return function () {
-            const state = this.view?.getState();
+          return function (this: WorkspaceLeaf) {
+            const state = this.view?.getState() as {file?: string};
 
-            if (state?.file && self.kanbanFileModes[this.id || state.file]) {
-              delete self.kanbanFileModes[this.id || state.file];
+            if (state?.file && plugin.kanbanFileModes[this.id || state.file]) {
+              delete plugin.kanbanFileModes[this.id || state.file];
             }
 
-            return next.apply(this);
+            return next.apply(this) as void;
           };
         },
 
         setViewState(next) {
-          return function (state: ViewState, ...rest: any[]) {
+          return function (this: WorkspaceLeaf, state: ViewState, ...rest: [Parameters<WorkspaceLeaf['setViewState']>[1]?]) {
+            const file: unknown = (state.state as Record<string, unknown> | undefined)?.file;
             if (
               // Don't force kanban mode during shutdown
-              self._loaded &&
+              plugin._loaded &&
               // If we have a markdown file
               state.type === 'markdown' &&
-              state.state?.file &&
+              typeof file === 'string' && file &&
               // And the current mode of the file is not set to markdown
-              self.kanbanFileModes[this.id || state.state.file] !== 'markdown'
+              plugin.kanbanFileModes[this.id || file] !== 'markdown'
             ) {
               // Then check for the kanban frontMatterKey
-              const cache = self.app.metadataCache.getCache(state.state.file);
+              const cache = plugin.app.metadataCache.getCache(file);
 
               if (getKanbanFormat(cache?.frontmatter?.[frontmatterKey])) {
                 // If we have it, force the view type to kanban
@@ -887,13 +904,13 @@ export default class KanbanPlugin extends Plugin {
                   type: kanbanViewType,
                 };
 
-                self.kanbanFileModes[state.state.file] = kanbanViewType;
+                plugin.kanbanFileModes[file] = kanbanViewType;
 
-                return next.apply(this, [newState, ...rest]);
+                return next.apply(this, [newState, ...rest]) as Promise<void>;
               }
             }
 
-            return next.apply(this, [state, ...rest]);
+            return next.apply(this, [state, ...rest]) as Promise<void>;
           };
         },
       })

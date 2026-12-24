@@ -72,21 +72,22 @@ export function useItemMenu({
               const newNoteTemplatePath = stateManager.getSetting('new-note-template');
 
               const targetFolder = newNoteFolder
-                ? (stateManager.app.vault.getAbstractFileByPath(newNoteFolder as string) as TFolder)
+                ? (() => { const f = stateManager.app.vault.getAbstractFileByPath(newNoteFolder); return f instanceof TFolder ? f : undefined; })()
                 : stateManager.app.fileManager.getNewFileParent(stateManager.file.path);
 
-              const newFile = (await (stateManager.app.fileManager as any).createNewMarkdownFile(
-                targetFolder,
-                sanitizedTitle
-              )) as TFile;
+              const newFile = await (
+                  stateManager.app.fileManager as unknown as {
+                    createNewMarkdownFile: (folder: TFolder | undefined, name: string) => Promise<TFile>;
+                  }
+                ).createNewMarkdownFile(targetFolder, sanitizedTitle);
 
-              const newLeaf = stateManager.app.workspace.splitActiveLeaf();
+              const newLeaf = stateManager.app.workspace.getLeaf(true);
 
               await newLeaf.openFile(newFile);
 
-              stateManager.app.workspace.setActiveLeaf(newLeaf, false, true);
+              stateManager.app.workspace.setActiveLeaf(newLeaf, { focus: true });
 
-              await applyTemplate(stateManager, newNoteTemplatePath as string | undefined);
+              await applyTemplate(stateManager, newNoteTemplatePath);
 
               const newTitleRaw = item.data.titleRaw.replace(
                 prevTitle,
@@ -101,8 +102,8 @@ export function useItemMenu({
             .setTitle(t('Copy link to card'))
             .onClick(() => {
               if (item.data.blockId) {
-                navigator.clipboard.writeText(
-                  `${this.app.fileManager.generateMarkdownLink(
+                void navigator.clipboard.writeText(
+                  `${stateManager.app.fileManager.generateMarkdownLink(
                     stateManager.file,
                     '',
                     '#^' + item.data.blockId
@@ -111,8 +112,8 @@ export function useItemMenu({
               } else {
                 const id = generateInstanceId(6);
 
-                navigator.clipboard.writeText(
-                  `${this.app.fileManager.generateMarkdownLink(stateManager.file, '', '#^' + id)}`
+                void navigator.clipboard.writeText(
+                  `${stateManager.app.fileManager.generateMarkdownLink(stateManager.file, '', '#^' + id)}`
                 );
 
                 boardModifiers.updateItem(
@@ -134,7 +135,7 @@ export function useItemMenu({
             .onClick(async () => {
               const titles = item.data.titleRaw.split(/[\r\n]+/g).map((t) => t.trim());
               const newItems = await Promise.all(
-                titles.map((title) => {
+                titles.map(async (title) => {
                   return stateManager.getNewItem(title, ' ');
                 })
               );
@@ -220,7 +221,7 @@ export function useItemMenu({
                 ? '(?:\\[[^\\]]+\\]\\([^\\)]+\\)|\\[\\[[^\\]]+\\]\\])'
                 : '{[^}]+}';
               const dateRegEx = new RegExp(
-                `(^|\\s)${escapeRegExpStr(dateTrigger as string)}${contentMatch}`
+                `(^|\\s)${escapeRegExpStr(dateTrigger)}${contentMatch}`
               );
 
               const titleRaw = item.data.titleRaw.replace(dateRegEx, '').trim();
@@ -256,7 +257,7 @@ export function useItemMenu({
               .onClick(() => {
                 const timeTrigger = stateManager.getSetting('time-trigger');
                 const timeRegEx = new RegExp(
-                  `(^|\\s)${escapeRegExpStr(timeTrigger as string)}{([^}]+)}`
+                  `(^|\\s)${escapeRegExpStr(timeTrigger)}{([^}]+)}`
                 );
 
                 const titleRaw = item.data.titleRaw.replace(timeRegEx, '').trim();
@@ -291,10 +292,14 @@ export function useItemMenu({
         addMoveToOptions(menu);
       } else {
         menu.addItem((item) => {
-          const submenu = (item as any)
-            .setTitle(t('Move to list'))
-            .setIcon('lucide-square-kanban')
-            .setSubmenu();
+          const submenu = (
+                item as unknown as {
+                  setTitle: (t: string) => typeof item & { setSubmenu: () => Menu };
+                }
+              )
+                .setTitle(t('Move to list'))
+                .setIcon('lucide-square-kanban')
+                .setSubmenu();
 
           addMoveToOptions(submenu);
         });

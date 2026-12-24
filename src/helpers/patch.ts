@@ -1,9 +1,9 @@
 import { isPlainObject } from 'is-plain-object';
-import moment from 'moment';
+import { moment } from 'obsidian';
 import { getAPI } from 'obsidian-dataview';
 
 type Key = string | number;
-type Diffable = Record<Key, any> | any[];
+type Diffable = Record<Key, unknown>;
 type OpPath = Array<Key>;
 
 const REMOVE = 'remove';
@@ -13,7 +13,7 @@ const ADD = 'add';
 export interface Op {
   op: 'remove' | 'replace' | 'add';
   path: OpPath;
-  value?: any;
+  value?: unknown;
 }
 
 interface Diff {
@@ -22,24 +22,24 @@ interface Diff {
   add: Op[];
 }
 
-type SkipFn = (k: OpPath, val?: any) => boolean;
-type ToStringFn = (val: any) => string;
+type SkipFn = (k: OpPath, val?: unknown) => boolean;
+type ToStringFn = (val: unknown) => string;
 
-function isDiffable(obj: any): obj is Diffable {
+function isDiffable(obj: unknown): obj is Diffable {
   if (!obj) return false;
   if (isPlainObject(obj) || Array.isArray(obj)) return true;
 
-  const dv = getAPI();
-  if (!moment.isMoment(obj) && dv?.value.isObject(obj)) return true;
+  const dv = getAPI() as { value?: { isObject: (v: unknown) => boolean } } | undefined;
+  if (!moment.isMoment(obj) && dv?.value?.isObject(obj)) return true;
 
   return false;
 }
 
 export function diff(
-  obj1: Diffable,
-  obj2: Diffable,
+  obj1: object,
+  obj2: object,
   skip: SkipFn = () => false,
-  toString: ToStringFn = (val) => String(val)
+  toString: ToStringFn = (val) => (typeof val === "string" || typeof val === "number" || typeof val === "boolean" ? String(val) : JSON.stringify(val))
 ): Op[] {
   if (!isDiffable(obj1) || !isDiffable(obj2)) {
     throw new Error('both arguments must be objects or arrays');
@@ -60,8 +60,8 @@ export function diff(
 }
 
 function getDiff(
-  obj1: Diffable,
-  obj2: Diffable,
+  obj1: unknown,
+  obj2: unknown,
   basePath: OpPath,
   basePathForRemoves: OpPath,
   diffs: Diff,
@@ -73,11 +73,11 @@ function getDiff(
   const obj1Keys = Object.keys(obj1);
   const obj2Keys = Object.keys(obj2);
   const obj2KeysLength = obj2Keys.length;
-  const lengthDelta = obj1.length - obj2.length;
+  const lengthDelta = Array.isArray(obj1) && Array.isArray(obj2) ? obj1.length - obj2.length : 0;
 
   let path: OpPath;
 
-  if (trimFromRight(obj1, obj2)) {
+  if (!Array.isArray(obj1) || trimFromRight(obj1, obj2)) {
     for (const k of obj1Keys) {
       const key = Array.isArray(obj1) ? Number(k) : k;
       if (!(key in obj2)) {
@@ -115,7 +115,8 @@ function getDiff(
     }
 
     // now make a copy of obj1 with excess elements left trimmed and see if there any replaces
-    const obj1Trimmed = obj1.slice(lengthDelta);
+    const obj1Trimmed: unknown = obj1.slice(lengthDelta);
+    if (!isDiffable(obj1Trimmed)) throw new Error("Invalid array patch");
     for (let i = 0; i < obj2KeysLength; i++) {
       pushReplaces(
         i,
@@ -136,7 +137,7 @@ function getDiff(
 }
 
 function pushReplaces(
-  key: any,
+  key: Key,
   obj1: Diffable,
   obj2: Diffable,
   path: OpPath,
@@ -173,12 +174,12 @@ function pushReplaces(
   }
 }
 
-function differentTypes(a: any, b: any) {
+function differentTypes(a: unknown, b: unknown) {
   return Object.prototype.toString.call(a) !== Object.prototype.toString.call(b);
 }
 
-function trimFromRight(obj1: Record<string, any>, obj2: Record<string, any>) {
-  const lengthDelta = obj1.length - obj2.length;
+function trimFromRight(obj1: Diffable, obj2: Diffable) {
+  const lengthDelta = Array.isArray(obj1) && Array.isArray(obj2) ? obj1.length - obj2.length : 0;
 
   if (Array.isArray(obj1) && Array.isArray(obj2) && lengthDelta > 0) {
     let leftMatches = 0;
@@ -206,8 +207,9 @@ function trimFromRight(obj1: Record<string, any>, obj2: Record<string, any>) {
   return true;
 }
 
-export function diffApply(obj: Diffable, diff: Op[]) {
-  if (!isDiffable(obj)) {
+export function diffApply<T extends object>(input: T, diff: Op[]): T {
+  const obj: unknown = Array.isArray(input) ? input.slice() : { ...input };
+  if (!isDiffable(input) || !isDiffable(obj)) {
     throw new Error('base object must be an object or an array');
   }
 
@@ -215,44 +217,41 @@ export function diffApply(obj: Diffable, diff: Op[]) {
     throw new Error('diff must be an array');
   }
 
-  if (Array.isArray(obj)) obj = obj.slice();
-  else obj = { ...obj };
+
 
   for (const thisDiff of diff) {
     const thisOp = thisDiff.op;
     const thisPath = thisDiff.path;
     const pathCopy = thisPath.slice();
-    const lastProp: any = pathCopy.pop();
+    const lastProp = pathCopy.pop();
     let subObject = obj;
 
     prototypeCheck(lastProp);
-    if (lastProp == null) return false;
+    if (lastProp == null) throw new Error('Missing patch key');
 
-    let thisProp: any;
+    let thisProp: Key;
     while ((thisProp = pathCopy.shift()) !== null) {
       if (thisProp === undefined) break;
 
       prototypeCheck(thisProp);
-      if (!(thisProp in subObject)) {
-        subObject = subObject[thisProp] = {};
-      } else if (Array.isArray(subObject[thisProp])) {
-        subObject = subObject[thisProp] = subObject[thisProp].slice();
-      } else if (isPlainObject(subObject[thisProp])) {
-        subObject = subObject[thisProp] = { ...subObject[thisProp] };
-      } else {
-        subObject = subObject[thisProp];
-      }
+      const old = subObject[thisProp];
+      const child: unknown = !(thisProp in subObject) ? {} : Array.isArray(old) ? old.slice() :
+        old && typeof old === 'object' && isPlainObject(old) ? { ...old } : old;
+      if (!isDiffable(child)) throw new Error('Invalid patch path');
+      subObject[thisProp] = child;
+      subObject = child;
     }
 
     if (thisOp === REMOVE || thisOp === REPLACE) {
       const path = thisDiff.path;
       if (!Object.prototype.hasOwnProperty.call(subObject, lastProp)) {
-        throw new Error(['expected to find property', path, 'in object', obj].join(' '));
+        throw new Error(['expected to find property', String(path), 'in object', JSON.stringify(obj)].join(' '));
       }
     }
 
     if (thisOp === REMOVE && typeof lastProp === 'number') {
-      Array.isArray(subObject) ? subObject.splice(lastProp, 1) : delete subObject[lastProp];
+      if (Array.isArray(subObject)) subObject.splice(lastProp, 1);
+      else delete subObject[lastProp];
     }
 
     if (thisOp === REPLACE || thisOp === ADD) {
@@ -260,7 +259,7 @@ export function diffApply(obj: Diffable, diff: Op[]) {
     }
   }
 
-  return obj;
+  return obj as object as T;
 }
 
 function prototypeCheck(prop?: string | number) {

@@ -31,8 +31,7 @@ export function replaceBrs(str: string) {
   return str.replace(/<br>/g, '\n').trim();
 }
 
-export function indentNewLines(str: string) {
-  const useTab = (app.vault as any).getConfig('useTab');
+export function indentNewLines(str: string, useTab = true) {
   return str.trim().replace(/(?:\r\n|\n)/g, useTab ? '\n\t' : '\n    ');
 }
 

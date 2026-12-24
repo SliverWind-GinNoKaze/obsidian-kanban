@@ -3,7 +3,7 @@ import { insertBlankLine } from '@codemirror/commands';
 import { EditorSelection, Extension, Prec } from '@codemirror/state';
 import { EditorView, ViewUpdate, keymap, placeholder as placeholderExt } from '@codemirror/view';
 import classcat from 'classcat';
-import { EditorPosition, Editor as ObsidianEditor, Platform } from 'obsidian';
+import { App, Component, MarkdownFileInfo, EditorPosition, Editor as ObsidianEditor, Platform } from 'obsidian';
 import { MutableRefObject, useContext, useEffect, useRef } from 'preact/compat';
 import { KanbanView } from 'src/KanbanView';
 import { StateManager } from 'src/StateManager';
@@ -14,6 +14,22 @@ import { c, noop } from '../helpers';
 import { EditState, isEditing } from '../types';
 import { datePlugins, stateManagerField } from './dateWidget';
 import { matchDateTrigger, matchTimeTrigger } from './suggest';
+
+interface EditorHost extends App {
+  mobileToolbar: { update(): void };
+  vault: App['vault'] & { config: Record<string, unknown>; getConfig(key: string): unknown };
+}
+
+interface EmbeddedEditor extends Component {
+  owner: MarkdownFileInfo;
+  app: EditorHost;
+  cm: EditorView;
+  editor: ObsidianEditor & { newlineAndIndentContinueMarkdownList(): void };
+  onUpdate(update: ViewUpdate, changed: boolean): void;
+  buildLocalExtensions(): Extension[];
+  set(value: string): void;
+}
+export type EditorConstructor = new (app: App, el: HTMLElement, owner: MarkdownFileInfo) => EmbeddedEditor;
 
 interface MarkdownEditorProps {
   editorRef?: MutableRefObject<EditorView>;
@@ -33,27 +49,27 @@ export function allowNewLine(stateManager: StateManager, mod: boolean, shift: bo
   return stateManager.getSetting('new-line-trigger') === 'enter' ? !(mod || shift) : mod || shift;
 }
 
-function getEditorAppProxy(view: KanbanView) {
+function getEditorAppProxy(view: KanbanView): App {
   return new Proxy(view.app, {
-    get(target, prop, reveiver) {
+    get(target, prop, receiver): unknown {
       if (prop === 'vault') {
         return new Proxy(view.app.vault, {
-          get(target, prop, reveiver) {
+          get(target, prop, receiver): unknown {
             if (prop === 'config') {
-              return new Proxy((view.app.vault as any).config, {
-                get(target, prop, reveiver) {
+              return new Proxy((view.app as EditorHost).vault.config, {
+                get(target, prop, receiver): unknown {
                   if (['showLineNumber', 'foldHeading', 'foldIndent'].includes(prop as string)) {
                     return false;
                   }
-                  return Reflect.get(target, prop, reveiver);
+                  return Reflect.get(target, prop, receiver);
                 },
               });
             }
-            return Reflect.get(target, prop, reveiver);
+            return Reflect.get(target, prop, receiver);
           },
         });
       }
-      return Reflect.get(target, prop, reveiver);
+      return Reflect.get(target, prop, receiver);
     },
   });
 }
@@ -61,15 +77,16 @@ function getEditorAppProxy(view: KanbanView) {
 function getMarkdownController(
   view: KanbanView,
   getEditor: () => ObsidianEditor
-): Record<any, any> {
+) {
   return {
     app: view.app,
+    hoverPopover: null as MarkdownFileInfo['hoverPopover'],
     showSearch: noop,
     toggleMode: noop,
     onMarkdownScroll: noop,
     getMode: () => 'source',
     scroll: 0,
-    editMode: null,
+    editMode: null as EmbeddedEditor | null,
     get editor() {
       return getEditor();
     },
@@ -85,13 +102,13 @@ function getMarkdownController(
 function setInsertMode(cm: EditorView) {
   const vim = getVimPlugin(cm);
   if (vim) {
-    (window as any).CodeMirrorAdapter?.Vim?.enterInsertMode(vim);
+    (cm.dom.win as Window & { CodeMirrorAdapter?: { Vim?: {enterInsertMode(vim: unknown): void} } }).CodeMirrorAdapter?.Vim?.enterInsertMode(vim);
   }
 }
 
-function getVimPlugin(cm: EditorView): string {
-  return (cm as any)?.plugins?.find((p: any) => {
-    if (!p?.value) return false;
+function getVimPlugin(cm: EditorView): unknown {
+  return (cm as unknown as { plugins?: { value?: {cm?: unknown} }[] }).plugins?.find((p) => {
+    if (!p?.value || typeof p.value !== 'object') return false;
     return 'useNextTextInput' in p.value && 'waitForCopy' in p.value;
   })?.value?.cm;
 }
@@ -184,7 +201,7 @@ export function MarkdownEditor({
           if (this.app.vault.getConfig('smartIndentList')) {
             this.editor.newlineAndIndentContinueMarkdownList();
           } else {
-            insertBlankLine(cm as any);
+            insertBlankLine(cm);
           }
           return true;
         };
@@ -222,7 +239,7 @@ export function MarkdownEditor({
 
     const controller = getMarkdownController(view, () => editor.editor);
     const app = getEditorAppProxy(view);
-    const editor = view.plugin.addChild(new (Editor as any)(app, elRef.current, controller));
+    const editor = view.plugin.addChild(new Editor(app, elRef.current, controller));
     const cm: EditorView = editor.cm;
 
     internalRef.current = cm;
@@ -258,7 +275,7 @@ export function MarkdownEditor({
       }
       if (app.workspace.activeEditor === controller) {
         app.workspace.activeEditor = null;
-        if (Platform.isMobile) (app as any).mobileToolbar.update();
+        if (Platform.isMobile) (app as EditorHost).mobileToolbar.update();
       }
       // 组件卸载后释放窗口监听器。 / Release CodeMirror's window listeners on unmount.
       view.plugin.removeChild(editor);

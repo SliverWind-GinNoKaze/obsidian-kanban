@@ -5,7 +5,7 @@ export type DateOption = Date | string | number;
 export type DateRangeLimit<D = DateOption> = { from: D; to: D };
 export type DateLimit<D = DateOption> = D | DateRangeLimit<D> | ((date: Date) => boolean);
 
-export type Hook = (dates: Date[], currentDateString: string, self: Instance, data?: any) => void;
+export type Hook = (dates: Date[], currentDateString: string, self: Instance, data?: unknown) => void;
 
 export type HookKey =
   | 'onChange'
@@ -36,7 +36,7 @@ export const HOOKS: HookKey[] = [
   'onPreCalendarPosition',
 ];
 
-export type Plugin<E = any> = (fp: Instance & E) => Options;
+export type Plugin<E = unknown> = (fp: Instance & E) => Options;
 
 export interface BaseOptions {
   /*
@@ -343,7 +343,7 @@ export const defaults: ParsedOptions = {
   altFormat: 'F j, Y',
   altInput: false,
   altInputClass: 'form-control input',
-  animate: typeof window === 'object' && window.navigator.userAgent.indexOf('MSIE') === -1,
+  animate: true,
   ariaDateFormat: 'F j, Y',
   autoFillDefaultTime: true,
   clickOpens: true,

@@ -2333,3 +2333,11 @@ body:not(.native-scrollbars) .kanban-plugin__scroll-container::-webkit-scrollbar
  i{width:15px;height:15px}
  .is-mobile & button {height:38px}
 }
+
+.kb-color-measuring { position: absolute; visibility: hidden; }
+.flatpickr-calendar.kb-calendar-measuring { display: block; visibility: hidden; }
+.flatpickr-calendar.centerMost::before,
+.flatpickr-calendar.centerMost::after {
+  left: var(--kb-calendar-arrow);
+  right: auto;
+}

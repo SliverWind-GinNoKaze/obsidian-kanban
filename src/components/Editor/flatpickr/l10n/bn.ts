@@ -3,12 +3,13 @@ import { FlatpickrFn } from '../types/instance';
 /* Bangla locals for flatpickr */
 import { CustomLocale } from '../types/locale';
 
-const fp =
-  typeof window !== 'undefined' && (window as any).flatpickr !== undefined
-    ? (window as any).flatpickr
-    : ({
-        l10ns: {},
-      } as FlatpickrFn);
+const fp: FlatpickrFn =
+  (typeof window !== 'undefined'
+    ? (window as Window & { flatpickr?: FlatpickrFn }).flatpickr
+    : undefined) ??
+  ({
+    l10ns: {},
+  } as FlatpickrFn);
 
 export const Bangla: CustomLocale = {
   weekdays: {

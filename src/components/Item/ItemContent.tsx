@@ -108,7 +108,7 @@ function checkCheckbox(
   const lineStart = title.lastIndexOf('\n', task.start) + 1;
   const nextLine = title.indexOf('\n', task.end);
   const lineEnd = nextLine < 0 ? title.length : nextLine;
-  const update = toggleTaskString(title.slice(lineStart, lineEnd), stateManager.file);
+  const update = toggleTaskString(title.slice(lineStart, lineEnd), stateManager.file, stateManager.app);
   return update
     ? title.slice(0, lineStart) + update + title.slice(lineEnd)
     : setTaskMarker(title, checkboxIndex, task.symbol === ' ' ? stateManager.getDoneSymbol() : ' ');
@@ -147,9 +147,13 @@ export function Tags({
                 return;
               }
 
-              (stateManager.app as any).internalPlugins
-                .getPluginById('global-search')
-                .instance.openGlobalSearch(`tag:${tag}`);
+              (stateManager.app as unknown as {
+              internalPlugins?: {
+                getPluginById: (id: string) => { instance?: { openGlobalSearch: (q: string) => void } } | undefined;
+              };
+            }).internalPlugins
+              ?.getPluginById('global-search')
+              ?.instance?.openGlobalSearch(`tag:${tag}`);
             }}
             key={i}
             className={`tag ${c('item-tag')} ${

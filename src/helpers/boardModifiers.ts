@@ -101,7 +101,7 @@ export function getBoardModifiers(view: KanbanView, stateManager: StateManager):
         };
 
         view.setViewState('list-collapse', undefined, op);
-        return update<Board>(appendEntities(boardData, [], [lane]), {
+        return update<Board>(appendEntities(boardData, [], [lane]) as Board, {
           data: { settings: { 'list-collapse': { $set: op(collapseState) } } },
         });
       });
@@ -118,7 +118,7 @@ export function getBoardModifiers(view: KanbanView, stateManager: StateManager):
 
         view.setViewState('list-collapse', undefined, op);
 
-        return update<Board>(insertEntity(boardData, path, [lane]), {
+        return update<Board>(insertEntity(boardData, path, [lane]) as Board, {
           data: { settings: { 'list-collapse': { $set: op(collapseState) } } },
         });
       });
@@ -150,7 +150,7 @@ export function getBoardModifiers(view: KanbanView, stateManager: StateManager):
           };
           view.setViewState('list-collapse', undefined, op);
 
-          return update<Board>(removeEntity(boardData, path), {
+          return update<Board>(removeEntity(boardData, path) as Board, {
             data: {
               settings: { 'list-collapse': { $set: op(collapseState) } },
               archive: {
@@ -161,7 +161,7 @@ export function getBoardModifiers(view: KanbanView, stateManager: StateManager):
             },
           });
         } catch (e) {
-          stateManager.setError(e);
+          stateManager.setError(e instanceof Error ? e : new Error(String(e)));
           return boardData;
         }
       });
@@ -190,7 +190,7 @@ export function getBoardModifiers(view: KanbanView, stateManager: StateManager):
             }
           );
         } catch (e) {
-          stateManager.setError(e);
+          stateManager.setError(e instanceof Error ? e : new Error(String(e)));
           return boardData;
         }
       });
@@ -209,7 +209,7 @@ export function getBoardModifiers(view: KanbanView, stateManager: StateManager):
           };
           view.setViewState('list-collapse', undefined, op);
 
-          return update<Board>(removeEntity(boardData, path), {
+          return update<Board>(removeEntity(boardData, path) as Board, {
             data: { settings: { 'list-collapse': { $set: op(collapseState) } } },
           });
         }
@@ -238,13 +238,13 @@ export function getBoardModifiers(view: KanbanView, stateManager: StateManager):
             data: {
               archive: {
                 $push: [
-                  stateManager.getSetting('archive-with-date') ? appendArchiveDate(item) : item,
+                  stateManager.getSetting('archive-with-date') ? appendArchiveDate(item as Item) : item,
                 ],
               },
             },
           });
         } catch (e) {
-          stateManager.setError(e);
+          stateManager.setError(e instanceof Error ? e : new Error(String(e)));
           return boardData;
         }
       });
@@ -268,7 +268,7 @@ export function getBoardModifiers(view: KanbanView, stateManager: StateManager):
           };
           view.setViewState('list-collapse', undefined, op);
 
-          return update<Board>(insertEntity(boardData, path, [entityWithNewID]), {
+          return update<Board>(insertEntity(boardData, path, [entityWithNewID]) as Board, {
             data: { settings: { 'list-collapse': { $set: op(collapseState) } } },
           });
         }

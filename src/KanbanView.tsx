@@ -37,7 +37,7 @@ export class KanbanView extends TextFileView implements HoverParent {
   previewCache: Map<string, BasicMarkdownRenderer>;
   previewQueue: PromiseQueue;
 
-  activeEditor: any;
+  activeEditor: import('obsidian').MarkdownFileInfo;
   viewSettings: KanbanViewSettings = {};
   isArchiveVisible = false;
 
@@ -46,7 +46,7 @@ export class KanbanView extends TextFileView implements HoverParent {
   }
 
   get id(): string {
-    return `${(this.leaf as any).id}:::${this.file?.path}`;
+    return `${this.leaf.id}:::${this.file?.path}`;
   }
 
   get isShiftPressed(): boolean {
@@ -145,7 +145,7 @@ export class KanbanView extends TextFileView implements HoverParent {
     );
     void this.app.fileManager
       .processFrontMatter(this.file, (frontmatter) => {
-        frontmatter[frontmatterKey] = view;
+        (frontmatter as Record<string, unknown>)[frontmatterKey] = view;
       })
       .catch((error) => {
         console.error('[obsidian-kanban] Failed to save view format', error);
@@ -227,9 +227,8 @@ export class KanbanView extends TextFileView implements HoverParent {
       this.setArchiveView(false);
       this.plugin.removeView(this);
     }
-    // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-    // @ts-ignore
-    return super.loadFile(file);
+    // @ts-expect-error -- TextFileView.loadFile is internal to Obsidian.
+    return (super.loadFile as (f: TFile) => Promise<void>)(file);
   }
 
   async onLoadFile(file: TFile) {
@@ -237,7 +236,7 @@ export class KanbanView extends TextFileView implements HoverParent {
       return await super.onLoadFile(file);
     } catch (e) {
       const stateManager = this.plugin.stateManagers.get(this.file);
-      stateManager?.setError(e);
+      stateManager?.setError(e instanceof Error ? e : new Error(String(e)));
       throw e;
     }
   }
@@ -246,7 +245,7 @@ export class KanbanView extends TextFileView implements HoverParent {
     super.onload();
     if (Platform.isMobile) {
       this.containerEl.setCssProps({
-        '--mobile-navbar-height': (this.app as any).mobileNavbar.containerEl.clientHeight + 'px',
+        '--mobile-navbar-height': (this.app as typeof this.app & {mobileNavbar:{containerEl: HTMLElement}}).mobileNavbar.containerEl.clientHeight + 'px',
       });
     }
 
@@ -297,9 +296,9 @@ export class KanbanView extends TextFileView implements HoverParent {
 
   setViewData(data: string, clear?: boolean) {
     if (!hasFrontmatterKeyRaw(data)) {
-      this.plugin.kanbanFileModes[(this.leaf as any).id || this.file.path] = 'markdown';
+      this.plugin.kanbanFileModes[this.leaf.id || this.file.path] = 'markdown';
       this.plugin.removeView(this);
-      this.plugin.setMarkdownView(this.leaf, false);
+      void this.plugin.setMarkdownView(this.leaf, false);
 
       return;
     }
@@ -315,13 +314,13 @@ export class KanbanView extends TextFileView implements HoverParent {
     this.plugin.addView(this, data, !clear && this.isPrimary);
   }
 
-  async setState(state: any, result: ViewStateResult): Promise<void> {
+  async setState(state: {kanbanViewState?: KanbanViewSettings}, result: ViewStateResult): Promise<void> {
     this.viewSettings = { ...state.kanbanViewState };
     await super.setState(state, result);
   }
 
   getState() {
-    const state = super.getState();
+    const state = super.getState() as {file?: string; kanbanViewState?: KanbanViewSettings};
     state.kanbanViewState = { ...this.viewSettings };
     return state;
   }
@@ -393,7 +392,7 @@ export class KanbanView extends TextFileView implements HoverParent {
     this.plugin.kanbanFileModes[
       (this.leaf as WorkspaceLeaf & { id?: string }).id || this.file.path
     ] = 'markdown';
-    void this.plugin.setMarkdownView(this.leaf);
+    void void void this.plugin.setMarkdownView(this.leaf);
   }
 
   onPaneMenu(menu: Menu, source: string, callSuper: boolean = true) {
@@ -409,8 +408,8 @@ export class KanbanView extends TextFileView implements HoverParent {
           .setIcon('lucide-file-text')
           .setSection('pane')
           .onClick(() => {
-            this.plugin.kanbanFileModes[(this.leaf as any).id || this.file.path] = 'markdown';
-            this.plugin.setMarkdownView(this.leaf);
+            this.plugin.kanbanFileModes[this.leaf.id || this.file.path] = 'markdown';
+            void this.plugin.setMarkdownView(this.leaf);
           });
       })
       .addItem((item) => {
@@ -429,7 +428,7 @@ export class KanbanView extends TextFileView implements HoverParent {
           .setSection('pane')
           .onClick(() => {
             const stateManager = this.plugin.stateManagers.get(this.file);
-            stateManager.archiveCompletedCards();
+            void stateManager.archiveCompletedCards();
           });
       });
 

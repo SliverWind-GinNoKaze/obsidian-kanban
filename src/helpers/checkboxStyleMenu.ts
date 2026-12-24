@@ -27,8 +27,8 @@ function getProvider(app: App): CheckboxStyleProvider | null {
   const plugins = (app as App & { plugins?: { getPlugin(id: string): unknown } }).plugins;
   const provider = plugins?.getPlugin('checkbox-style-menu');
   if (!isRecord(provider) || typeof provider.getEnabledStyles !== 'function') return null;
-  const getEnabledStyles = provider.getEnabledStyles;
-  return { getEnabledStyles: () => getEnabledStyles.call(provider), settings: provider.settings };
+  const typedProvider = provider as { getEnabledStyles: () => unknown; settings?: unknown };
+  return { getEnabledStyles: () => typedProvider.getEnabledStyles(), settings: typedProvider.settings };
 }
 
 export function getCheckboxCycleStatus(app: App, current: string): string | undefined {

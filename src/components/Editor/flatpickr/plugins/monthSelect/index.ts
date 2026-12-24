@@ -98,7 +98,7 @@ function monthSelectPlugin(pluginConfig?: Partial<Config>): Plugin {
     }
 
     function bindEvents() {
-      fp._bind(fp.prevMonthNav, 'click', (e) => {
+      fp._bind(fp.prevMonthNav, 'click', (e: Event) => {
         e.preventDefault();
         e.stopPropagation();
 
@@ -107,7 +107,7 @@ function monthSelectPlugin(pluginConfig?: Partial<Config>): Plugin {
         buildMonths();
       });
 
-      fp._bind(fp.nextMonthNav, 'click', (e) => {
+      fp._bind(fp.nextMonthNav, 'click', (e: Event) => {
         e.preventDefault();
         e.stopPropagation();
 
@@ -116,7 +116,7 @@ function monthSelectPlugin(pluginConfig?: Partial<Config>): Plugin {
         buildMonths();
       });
 
-      fp._bind(self.monthsContainer as HTMLElement, 'mouseover', (e: MouseEvent) => {
+      fp._bind(self.monthsContainer, 'mouseover', (e: MouseEvent) => {
         if (fp.config.mode === 'range')
           fp.onMouseOver(getEventTarget(e) as DayElement, 'flatpickr-monthSelect-month');
       });
@@ -227,42 +227,41 @@ function monthSelectPlugin(pluginConfig?: Partial<Config>): Plugin {
       setCurrentlySelected();
     }
 
-    const shifts: Record<number, number> = {
-      37: -1,
-      39: 1,
-      40: 3,
-      38: -3,
+    const shifts: Record<string, number> = {
+      ArrowLeft: -1,
+      ArrowRight: 1,
+      ArrowDown: 3,
+      ArrowUp: -3,
     };
 
-    function onKeyDown(_: any, __: any, ___: any, e: KeyboardEvent) {
-      const shouldMove = shifts[e.keyCode] !== undefined;
-      if (!shouldMove && e.keyCode !== 13) {
+    function onKeyDown(_: Date[], __: string, ___: unknown, e: KeyboardEvent) {
+      const shouldMove = shifts[e.key] !== undefined;
+      if (!shouldMove && e.key !== 'Enter') {
         return;
       }
 
       if (!fp.rContainer || !self.monthsContainer) return;
 
-      const currentlySelected = fp.rContainer.querySelector(
+      const currentlySelected = fp.rContainer.querySelector<HTMLElement>(
         '.flatpickr-monthSelect-month.selected'
-      ) as HTMLElement;
+      );
 
-      let index = Array.prototype.indexOf.call(
-        self.monthsContainer.children,
+      let index = Array.from(self.monthsContainer.children).indexOf(
         self.monthsContainer.doc.activeElement
       );
 
       if (index === -1) {
         const target = currentlySelected || self.monthsContainer.firstElementChild;
-        target.focus();
+        (target as MonthElement).focus();
         index = (target as MonthElement).$i;
       }
 
       if (shouldMove) {
         (
-          self.monthsContainer.children[(12 + index + shifts[e.keyCode]) % 12] as HTMLElement
+          self.monthsContainer.children[(12 + index + shifts[e.key]) % 12] as HTMLElement
         ).focus();
       } else if (
-        e.keyCode === 13 &&
+        e.key === 'Enter' &&
         self.monthsContainer.contains(self.monthsContainer.doc.activeElement)
       ) {
         setMonth((self.monthsContainer.doc.activeElement as MonthElement).dateObj);

@@ -1,8 +1,8 @@
 {
 	"id": "better-kanban",
 	"name": "Better Kanban",
-	"version": "2.0.60",
-	"minAppVersion": "1.0.0",
+	"version": "2.0.61",
+	"minAppVersion": "1.3.5",
 	"description": "Organize Markdown cards, track nested tasks, and compare progress across lists with custom checkbox states.",
 	"author": "SliverWind-GinNoKaze",
 	"authorUrl": "https://github.com/SliverWind-GinNoKaze",

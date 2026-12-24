@@ -1,5 +1,5 @@
 import update from 'immutability-helper';
-import { Content, List, Parent, Root } from 'mdast';
+import { Content, List, Root } from 'mdast';
 import { ListItem } from 'mdast-util-from-markdown/lib';
 import { toString } from 'mdast-util-to-string';
 import { stringifyYaml } from 'obsidian';
@@ -30,7 +30,7 @@ import {
   getStringFromBoundary,
 } from '../helpers/ast';
 import { hydrateItem, preprocessTitle } from '../helpers/hydrateBoard';
-import { extractInlineFields, taskFields } from '../helpers/inlineMetadata';
+import { InlineField, extractInlineFields, taskFields } from '../helpers/inlineMetadata';
 import {
   addBlockId,
   dedentNewLines,
@@ -78,13 +78,15 @@ export function listItemToItemData(stateManager: StateManager, md: string, item:
   visit(
     item,
     ['text', 'wikilink', 'embedWikilink', 'image', 'inlineCode', 'code', 'hashtag'],
-    (node: any, i, parent) => {
-      if (node.type === 'hashtag') {
-        if (!parent.children.first()?.value?.startsWith('```')) {
-          titleSearch += ' #' + node.value;
+    (node, _i, parent) => {
+      const n = node as { type: string; value?: string; alt?: string };
+      const first = (parent as { children?: Array<{ value?: string }> } | undefined)?.children?.first();
+      if (n.type === 'hashtag') {
+        if (!first?.value?.startsWith('```')) {
+          titleSearch += ' #' + (n.value ?? '');
         }
       } else {
-        titleSearch += node.value || node.alt || '';
+        titleSearch += n.value || n.alt || '';
       }
     }
   );
@@ -125,7 +127,7 @@ export function listItemToItemData(stateManager: StateManager, md: string, item:
 
       if (
         genericNode.type === 'hashtag' &&
-        !(parent.children.first() as any)?.value?.startsWith('```')
+        !(parent.children.first() as { value?: string } | undefined)?.value?.startsWith('```')
       ) {
         if (!itemData.metadata.tags) {
           itemData.metadata.tags = [];
@@ -194,10 +196,10 @@ export function listItemToItemData(stateManager: StateManager, md: string, item:
   itemData.title = preprocessTitle(stateManager, dedentNewLines(executeDeletion(title)));
 
   const firstLineEnd = itemData.title.indexOf('\n');
-  const inlineFields = extractInlineFields(itemData.title, true);
+  const inlineFields = extractInlineFields(stateManager.app, itemData.title, true);
 
   if (inlineFields?.length) {
-    const inlineMetadata = (itemData.metadata.inlineMetadata = inlineFields.reduce((acc, curr) => {
+    const inlineMetadata = (itemData.metadata.inlineMetadata = inlineFields.reduce<InlineField[]>((acc, curr) => {
       if (!taskFields.has(curr.key)) acc.push(curr);
       else if (firstLineEnd <= 0 || curr.end < firstLineEnd) acc.push(curr);
 
@@ -243,7 +245,7 @@ function isArchiveLane(child: Content, children: Content[], currentIndex: number
 export function astToUnhydratedBoard(
   stateManager: StateManager,
   settings: KanbanSettings,
-  frontmatter: Record<string, any>,
+  frontmatter: Record<string, string | number | Array<string | number>>,
   root: Root,
   md: string
 ): Board {
@@ -252,7 +254,7 @@ export function astToUnhydratedBoard(
   root.children.forEach((child, index) => {
     if (child.type === 'heading') {
       const isArchive = isArchiveLane(child, root.children, index);
-      const headingBoundary = getNodeContentBoundary(child as Parent);
+      const headingBoundary = getNodeContentBoundary(child);
       const title = getStringFromBoundary(md, headingBoundary);
 
       let shouldMarkItemsComplete = false;
@@ -402,7 +404,7 @@ export function reparseBoard(stateManager: StateManager, board: Board) {
       },
     });
   } catch (e) {
-    stateManager.setError(e);
+    stateManager.setError(e instanceof Error ? e : new Error(String(e)));
     throw e;
   }
 }

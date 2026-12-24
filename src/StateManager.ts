@@ -41,11 +41,11 @@ export class StateManager {
     this.getGlobalSettings = getGlobalSettings;
     this.parser = new ListFormat(this);
 
-    this.registerView(initialView, initialData, true);
+    void this.registerView(initialView, initialData, true);
   }
 
   getAView(): KanbanView {
-    return this.viewSet.values().next().value;
+    return this.viewSet.values().next().value as KanbanView;
   }
 
   hasError(): boolean {
@@ -58,7 +58,7 @@ export class StateManager {
     }
 
     // This helps delay blocking the UI until the the loading indicator is displayed
-    await new Promise((res) => activeWindow.setTimeout(res, 10));
+    await new Promise((res) => window.setTimeout(res, 10));
 
     if (shouldParseData) {
       await this.newBoard(view, data);
@@ -93,7 +93,7 @@ export class StateManager {
       await view.prerender(board);
       this.setState(board, false);
     } catch (e) {
-      this.setError(e);
+      this.setError(e instanceof Error ? e : new Error(String(e)));
     }
   }
 
@@ -130,7 +130,7 @@ export class StateManager {
         });
       } catch (e) {
         console.error(e);
-        this.setError(e);
+        this.setError(e instanceof Error ? e : new Error(String(e)));
       }
     }
   }
@@ -175,7 +175,7 @@ export class StateManager {
       }
     } catch (e) {
       console.error(e);
-      this.setError(e);
+      this.setError(e instanceof Error ? e : new Error(String(e)));
     }
   }
 
@@ -330,7 +330,7 @@ export class StateManager {
       board = update(board, {
         data: {
           errors: {
-            $push: [{ description: e.toString(), stack: e.stack }],
+            $push: [{ description: e instanceof Error ? e.toString() : String(e), stack: e instanceof Error ? e.stack : undefined }],
           },
         },
       });
@@ -353,7 +353,7 @@ export class StateManager {
   }
 
   onFileMetadataChange() {
-    this.reparseBoardFromMd();
+    void this.reparseBoardFromMd();
   }
 
   async reparseBoardFromMd() {
@@ -361,12 +361,12 @@ export class StateManager {
       this.setState(this.getParsedBoard(this.getAView().data), false);
     } catch (e) {
       console.error(e);
-      this.setError(e);
+      this.setError(e instanceof Error ? e : new Error(String(e)));
     }
   }
 
   getDoneSymbol() {
-    return this.getSetting('checkbox-controller') === 'external' ? getTaskStatusDone() : 'x';
+    return this.getSetting('checkbox-controller') === 'external' ? getTaskStatusDone(this.app) : 'x';
   }
 
   isTaskSymbolComplete(symbol: string) {
@@ -428,14 +428,14 @@ export class StateManager {
           data: {
             archive: {
               $push: shouldAppendArchiveDate
-                ? await Promise.all(archived.map((item) => appendArchiveDate(item)))
+                ? archived.map((item) => appendArchiveDate(item))
                 : archived,
             },
           },
         })
       );
     } catch (e) {
-      this.setError(e);
+      this.setError(e instanceof Error ? e : new Error(String(e)));
     }
   }
 

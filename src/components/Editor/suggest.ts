@@ -3,6 +3,7 @@ import {
   Editor,
   EditorPosition,
   EditorSuggest,
+  KeymapEventHandler,
   EditorSuggestContext,
   EditorSuggestTriggerInfo,
   TFile,
@@ -41,7 +42,8 @@ export class DateSuggest extends EditorSuggest<[]> {
     this.app = app;
     this.plugin = plugin;
 
-    [...(this.scope as any).keys].forEach((k: any) => this.scope.unregister(k));
+    const keys = (this.scope as unknown as { keys?: KeymapEventHandler[] }).keys ?? [];
+    [...keys].forEach((k) => this.scope.unregister(k));
 
     this.suggestEl.addClass(c('date-suggest'));
 
@@ -117,9 +119,7 @@ export class DateSuggest extends EditorSuggest<[]> {
       suggestEl.addClasses([c('date-picker'), c('ignore-click-outside')]);
       constructDatePicker(context, stateManager, suggestEl, (picker) => {
         this.datepicker = picker;
-        // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-        // @ts-ignore
-        this.updatePosition(true);
+        (this as unknown as { updatePosition?: (force: boolean) => void }).updatePosition?.(true);
       });
     }
   }

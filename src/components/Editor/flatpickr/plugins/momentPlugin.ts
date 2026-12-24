@@ -1,10 +1,9 @@
-/* eslint-disable @typescript-eslint/ban-types */
 import { Plugin } from '../types/options';
 import { IncrementEvent } from '../utils';
 import { getEventTarget } from '../utils/dom';
 
 export interface Config {
-  moment: Function;
+  moment: typeof import('obsidian').moment;
 }
 
 function momentPlugin(config: Config): Plugin {
@@ -20,8 +19,9 @@ function momentPlugin(config: Config): Plugin {
       const unit = Array.from(input.classList)
         .filter((name) => name.startsWith('flatpickr-'))
         .map((name) => name.substring(10))[0];
-      const step = parseFloat(input.getAttribute('step') as string);
+      const step = parseFloat(input.getAttribute('step'));
 
+      if (unit !== 'hour' && unit !== 'minute' && unit !== 'second') return;
       date.add(step * event.delta, unit);
       fp.setDate(date.toDate());
     }

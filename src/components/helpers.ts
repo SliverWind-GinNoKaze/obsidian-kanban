@@ -40,8 +40,8 @@ export function maybeCompleteForMove(
   const sourceParent = getEntityFromPath(sourceBoard, sourcePath.slice(0, -1));
   const destinationParent = getEntityFromPath(destinationBoard, destinationPath.slice(0, -1));
 
-  const oldShouldComplete = sourceParent?.data?.shouldMarkItemsComplete;
-  const newShouldComplete = destinationParent?.data?.shouldMarkItemsComplete;
+  const oldShouldComplete = (sourceParent?.data as { shouldMarkItemsComplete?: boolean } | undefined)?.shouldMarkItemsComplete;
+  const newShouldComplete = (destinationParent?.data as { shouldMarkItemsComplete?: boolean } | undefined)?.shouldMarkItemsComplete;
 
   // If neither the old or new lane set it complete, leave it alone
   if (!oldShouldComplete && !newShouldComplete) return { next: item };
@@ -53,10 +53,10 @@ export function maybeCompleteForMove(
 
   const external = destinationStateManager.getSetting('checkbox-controller') === 'external';
   if (external && newShouldComplete) {
-    item = update(item, { data: { checkChar: { $set: getTaskStatusPreDone() } } });
+    item = update(item, { data: { checkChar: { $set: getTaskStatusPreDone(destinationStateManager.app) } } });
   }
 
-  const updates = external ? toggleTask(item, destinationStateManager.file) : null;
+  const updates = external ? toggleTask(item, destinationStateManager.file, destinationStateManager.app) : null;
 
   if (updates) {
     const [itemStrings, checkChars, thisIndex] = updates;
@@ -115,7 +115,7 @@ export async function applyTemplate(stateManager: StateManager, templatePath?: s
     : null;
 
   if (templateFile && templateFile instanceof TFile) {
-    const activeView = app.workspace.getActiveViewOfType(MarkdownView);
+    const activeView = stateManager.app.workspace.getActiveViewOfType(MarkdownView);
 
     try {
       // Force the view to source mode, if needed
@@ -158,16 +158,33 @@ export async function applyTemplate(stateManager: StateManager, templatePath?: s
       );
     } catch (e) {
       console.error(e);
-      stateManager.setError(e);
+      stateManager.setError(e instanceof Error ? e : new Error(String(e)));
     }
   }
 }
 
+interface CalendarIntegrations {
+  internalPlugins: { plugins: {
+    'daily-notes'?: { enabled: boolean; instance: { options: { format?: string } } };
+    templates: { enabled: boolean; instance: {
+      options: { dateFormat?: string; timeFormat?: string; folder?: string };
+      insertTemplate(file: TFile): Promise<void>;
+    } };
+  } };
+  plugins: { enabledPlugins: Set<string>; plugins: {
+    'nldates-obsidian'?: { settings: { format?: string; timeFormat?: string } };
+    'templater-obsidian'?: {
+      settings: { template_folder?: string; empty_file_template?: boolean };
+      templater: { append_template_to_active_file(file: TFile): Promise<void> };
+    };
+  } };
+}
+
 export function getDefaultDateFormat(app: App) {
-  const internalPlugins = (app as any).internalPlugins.plugins;
+  const internalPlugins = (app as App & CalendarIntegrations).internalPlugins.plugins;
   const dailyNotesEnabled = internalPlugins['daily-notes']?.enabled;
   const dailyNotesValue = internalPlugins['daily-notes']?.instance.options.format;
-  const nlDatesValue = (app as any).plugins.plugins['nldates-obsidian']?.settings.format;
+  const nlDatesValue = (app as App & CalendarIntegrations).plugins.plugins['nldates-obsidian']?.settings.format;
   const templatesEnabled = internalPlugins.templates?.enabled;
   const templatesValue = internalPlugins.templates?.instance.options.dateFormat;
 
@@ -180,8 +197,8 @@ export function getDefaultDateFormat(app: App) {
 }
 
 export function getDefaultTimeFormat(app: App) {
-  const internalPlugins = (app as any).internalPlugins.plugins;
-  const nlDatesValue = (app as any).plugins.plugins['nldates-obsidian']?.settings.timeFormat;
+  const internalPlugins = (app as App & CalendarIntegrations).internalPlugins.plugins;
+  const nlDatesValue = (app as App & CalendarIntegrations).plugins.plugins['nldates-obsidian']?.settings.timeFormat;
   const templatesEnabled = internalPlugins.templates?.enabled;
   const templatesValue = internalPlugins.templates?.instance.options.timeFormat;
 
@@ -196,13 +213,12 @@ export function escapeRegExpStr(str: string) {
 }
 
 export function getTemplatePlugins(app: App) {
-  const templatesPlugin = (app as any).internalPlugins.plugins.templates;
+  const templatesPlugin = (app as App & CalendarIntegrations).internalPlugins.plugins.templates;
   const templatesEnabled = templatesPlugin.enabled;
-  const templaterPlugin = (app as any).plugins.plugins['templater-obsidian'];
-  const templaterEnabled = (app as any).plugins.enabledPlugins.has('templater-obsidian');
+  const templaterPlugin = (app as App & CalendarIntegrations).plugins.plugins['templater-obsidian'];
+  const templaterEnabled = (app as App & CalendarIntegrations).plugins.enabledPlugins.has('templater-obsidian');
   const templaterEmptyFileTemplate =
-    templaterPlugin &&
-    (this.app as any).plugins.plugins['templater-obsidian'].settings?.empty_file_template;
+    templaterPlugin?.settings?.empty_file_template;
 
   const templateFolder = templatesEnabled
     ? templatesPlugin.instance.options.folder

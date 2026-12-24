@@ -43,18 +43,18 @@ export function DragDropApp({ win, plugin }: { win: Window; plugin: KanbanPlugin
 
       if (dragEntity.scopeId === 'htmldnd') {
         const data = dragEntity.getData();
-        const stateManager = plugin.getStateManagerFromViewID(data.viewId, data.win);
+        const stateManager = plugin.getStateManagerFromViewID(String(data.viewId), data.win);
         const dropPath = dropEntity.getPath();
         const destinationParent = getEntityFromPath(stateManager.state, dropPath.slice(0, -1));
 
         try {
-          const items: Item[] = data.content.map((title: string) => {
+          const items: Item[] = (data.content as string[]).map((title: string) => {
             let item = stateManager.getNewItem(title, ' ');
-            const isComplete = !!destinationParent?.data?.shouldMarkItemsComplete;
+            const isComplete = !!(destinationParent?.data as { shouldMarkItemsComplete?: boolean } | undefined)?.shouldMarkItemsComplete;
 
             if (isComplete && stateManager.getSetting('checkbox-controller') === 'external') {
-              item = update(item, { data: { checkChar: { $set: getTaskStatusPreDone() } } });
-              const updates = toggleTask(item, stateManager.file);
+              item = update(item, { data: { checkChar: { $set: getTaskStatusPreDone(stateManager.app) } } });
+              const updates = toggleTask(item, stateManager.file, stateManager.app);
               if (updates) {
                 const [itemStrings, checkChars, thisIndex] = updates;
                 const nextItem = itemStrings[thisIndex];
@@ -66,10 +66,10 @@ export function DragDropApp({ win, plugin }: { win: Window; plugin: KanbanPlugin
             return update(item, {
               data: {
                 checked: {
-                  $set: !!destinationParent?.data?.shouldMarkItemsComplete,
+                  $set: !!(destinationParent?.data as { shouldMarkItemsComplete?: boolean } | undefined)?.shouldMarkItemsComplete,
                 },
                 checkChar: {
-                  $set: destinationParent?.data?.shouldMarkItemsComplete
+                  $set: (destinationParent?.data as { shouldMarkItemsComplete?: boolean } | undefined)?.shouldMarkItemsComplete
                     ? stateManager.getDoneSymbol()
                     : ' ',
                 },
@@ -79,7 +79,7 @@ export function DragDropApp({ win, plugin }: { win: Window; plugin: KanbanPlugin
 
           return stateManager.setState((board) => insertEntity(board, dropPath, items));
         } catch (e) {
-          stateManager.setError(e);
+          stateManager.setError(e instanceof Error ? e : new Error(String(e)));
           console.error(e);
         }
 
@@ -120,7 +120,7 @@ export function DragDropApp({ win, plugin }: { win: Window; plugin: KanbanPlugin
                   stateManager,
                   board,
                   dropPath,
-                  entity
+                  entity as Item
                 );
                 return next;
               }
@@ -135,12 +135,12 @@ export function DragDropApp({ win, plugin }: { win: Window; plugin: KanbanPlugin
                   stateManager,
                   board,
                   dropPath,
-                  entity
+                  entity as Item
                 );
                 return replacement;
               }
             }
-          );
+          ) as Board;
 
           if (entity.type === DataTypes.Lane) {
             const from = dragPath.last();
@@ -166,7 +166,7 @@ export function DragDropApp({ win, plugin }: { win: Window; plugin: KanbanPlugin
           const destinationParentPath = dropPath.slice(0, -1);
           const destinationParent = getEntityFromPath(board, destinationParentPath);
 
-          if (destinationParent?.data?.sorted !== undefined) {
+          if ((destinationParent?.data as { sorted?: unknown } | undefined)?.sorted !== undefined) {
             return updateEntity(newBoard, destinationParentPath, {
               data: {
                 $unset: ['sorted'],
@@ -208,7 +208,7 @@ export function DragDropApp({ win, plugin }: { win: Window; plugin: KanbanPlugin
               destinationStateManager,
               destinationBoard,
               dropPath,
-              entity
+              entity as Item
             );
             replacementEntity = replacement;
             toInsert.push(next);
@@ -227,7 +227,7 @@ export function DragDropApp({ win, plugin }: { win: Window; plugin: KanbanPlugin
 
             destinationView.setViewState('list-collapse', undefined, op);
 
-            return update<Board>(insertEntity(destinationBoard, dropPath, toInsert), {
+            return update<Board>(insertEntity(destinationBoard, dropPath, toInsert) as Board, {
               data: { settings: { 'list-collapse': { $set: op(collapsedState) } } },
             });
           } else {
@@ -244,7 +244,7 @@ export function DragDropApp({ win, plugin }: { win: Window; plugin: KanbanPlugin
           };
           sourceView.setViewState('list-collapse', undefined, op);
 
-          return update<Board>(removeEntity(sourceBoard, dragPath), {
+          return update<Board>(removeEntity(sourceBoard, dragPath) as Board, {
             data: { settings: { 'list-collapse': { $set: op(collapsedState) } } },
           });
         } else {

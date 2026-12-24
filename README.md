@@ -1,6 +1,6 @@
 # Better Kanban
 
-An independent fork of [Kanban](https://github.com/mgmeyers/obsidian-kanban) by mgmeyers and contributors. Track nested tasks, customize checkbox states, and compare board and list progress.
+An independent fork of Kanban by mgmeyers and contributors. Track nested tasks, customize checkbox states, and compare board and list progress.
 
 ## Previous releases
 
@@ -24,9 +24,9 @@ Create markdown-backed Kanban boards in [Obsidian](https://obsidian.md/)
 
 - [Bugs, Issues, & Feature Requests](https://github.com/SliverWind-GinNoKaze/obsidian-kanban/issues)
 
-![Screen Shot 2021-09-16 at 12.58.22 PM.png](https://github.com/mgmeyers/obsidian-kanban/blob/main/docs/Assets/Screen%20Shot%202021-09-16%20at%2012.58.22%20PM.png)
+![Screen Shot 2021-09-16 at 12.58.22 PM.png](docs/Assets/Screen%20Shot%202021-09-16%20at%2012.58.22%20PM.png)
 
-![Screen Shot 2021-09-16 at 1.10.38 PM.png](https://github.com/mgmeyers/obsidian-kanban/blob/main/docs/Assets/Screen%20Shot%202021-09-16%20at%201.10.38%20PM.png)
+![Screen Shot 2021-09-16 at 1.10.38 PM.png](docs/Assets/Screen%20Shot%202021-09-16%20at%201.10.38%20PM.png)
 
 ## Documentation
 

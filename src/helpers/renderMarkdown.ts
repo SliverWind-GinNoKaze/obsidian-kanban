@@ -64,7 +64,7 @@ export function bindMarkdownEvents(view: KanbanView) {
     if (!link) return;
 
     evt.preventDefault();
-    app.workspace.openLinkText(link.href, view.file.path, Keymap.isModEvent(evt));
+    void app.workspace.openLinkText(link.href, view.file.path, Keymap.isModEvent(evt));
   };
 
   contentEl.on('click', 'a.internal-link', onLinkClick);
@@ -77,8 +77,8 @@ export function bindMarkdownEvents(view: KanbanView) {
     if (!link) return;
 
     const menu = new Menu();
-    (menu as any).addSections(['title', 'open', 'action', 'view', 'info', '', 'danger']);
-    (app.workspace as any).handleLinkContextMenu(menu, link.href, view.file.path);
+    (menu as unknown as { addSections: (sections: string[]) => void }).addSections(['title', 'open', 'action', 'view', 'info', '', 'danger']);
+    (app.workspace as unknown as { handleLinkContextMenu: (m: Menu, href: string, path: string) => void }).handleLinkContextMenu(menu, link.href, view.file.path);
     menu.showAtMouseEvent(evt);
   });
   contentEl.on('mouseover', 'a.internal-link', (evt: MouseEvent, targetEl: HTMLElement) => {
@@ -102,7 +102,7 @@ export function bindMarkdownEvents(view: KanbanView) {
     if (!link.href || link.href.contains(' ')) return;
     try {
       new URL(link.href);
-    } catch (e) {
+    } catch (_e) {
       return;
     }
 
@@ -115,7 +115,7 @@ export function bindMarkdownEvents(view: KanbanView) {
     if (!link) return;
 
     const menu = new Menu();
-    (menu as any).addSections([
+    (menu as unknown as { addSections: (sections: string[]) => void }).addSections([
       'title',
       'open',
       'selection',
@@ -126,21 +126,21 @@ export function bindMarkdownEvents(view: KanbanView) {
       '',
       'danger',
     ]);
-    (app.workspace as any).handleExternalLinkContextMenu(menu, link.href);
+    (app.workspace as unknown as { handleExternalLinkContextMenu: (m: Menu, href: string) => void }).handleExternalLinkContextMenu(menu, link.href);
     menu.showAtMouseEvent(evt);
   });
   contentEl.on('click', 'a.tag', (evt: MouseEvent, targetEl: HTMLElement) => {
     if (evt.button !== 0) return;
 
     const tag = targetEl.getText();
-    const searchPlugin = (app as any).internalPlugins.getPluginById('global-search');
+    const searchPlugin = (app as unknown as { internalPlugins?: { getPluginById: (id: string) => { instance?: { openGlobalSearch: (q: string) => void } } | undefined } }).internalPlugins?.getPluginById('global-search');
     const stateManager = view.plugin.getStateManager(view.file);
     const tagAction = stateManager.getSetting('tag-action');
 
     if (tagAction === 'kanban') {
       view.emitter.emit('hotkey', { commandId: 'editor:open-search', data: tag });
     } else if (searchPlugin) {
-      searchPlugin.instance.openGlobalSearch(`tag:${tag}`);
+      searchPlugin?.instance?.openGlobalSearch(`tag:${tag}`);
     }
   });
 }

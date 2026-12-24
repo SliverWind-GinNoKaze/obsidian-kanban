@@ -1,13 +1,9 @@
+import { Platform, sanitizeHTMLToDom } from 'obsidian';
+
 import English from './l10n/default';
 import { FPDate, FPHTMLCollection, FPHTMLElement, FPNodeList } from './types/globals';
-
-/* eslint-disable @typescript-eslint/no-non-null-assertion */
-
-/* eslint-disable no-empty */
-
-/* eslint-disable @typescript-eslint/ban-types */
 import { DayElement, FlatpickrFn, Instance } from './types/instance';
-import { CustomLocale, Locale, key as LocaleKey } from './types/locale';
+import { CustomLocale, key as LocaleKey } from './types/locale';
 import {
   DateLimit,
   DateOption,
@@ -48,7 +44,7 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
     config: {
       ...defaultOptions,
       ...flatpickr.defaultConfig,
-    } as ParsedOptions,
+    },
     l10n: English,
   } as Instance;
   self.parseDate = createDateParser({ config: self.config, l10n: self.l10n });
@@ -111,17 +107,8 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
 
     setCalendarWidth();
 
-    const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
-
-    /* TODO: investigate this further
-
-      Currently, there is weird positioning behavior in safari causing pages
-      to scroll up. https://github.com/chmln/flatpickr/issues/563
-
-      However, most browsers are not Safari and positioning is expensive when used
-      in scale. https://github.com/chmln/flatpickr/issues/1096
-    */
-    if (!self.isMobile && isSafari) {
+    // Only the iOS WebView requires the initial WebKit positioning workaround.
+    if (!self.isMobile && Platform.isIosApp) {
       positionCalendar();
     }
 
@@ -135,9 +122,8 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
     );
   }
 
-  // eslint-disable-next-line @typescript-eslint/ban-types
-  function bindToInstance<F extends Function>(fn: F): F {
-    return fn.bind(self);
+  function bindToInstance<F extends (...args: never[]) => unknown>(fn: F): F {
+    return fn.bind(self) as F;
   }
 
   function setCalendarWidth() {
@@ -147,20 +133,15 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
       return;
     } else if (config.noCalendar !== true) {
       win.requestAnimationFrame(function () {
-        if (self.calendarContainer !== undefined) {
-          self.calendarContainer.style.visibility = 'hidden';
-          self.calendarContainer.style.display = 'block';
-        }
-        if (self.daysContainer !== undefined) {
-          const daysWidth = (self.days.offsetWidth + 1) * config.showMonths;
-
-          self.daysContainer.style.width = daysWidth + 'px';
-
-          self.calendarContainer.style.width =
-            daysWidth + (self.weekWrapper !== undefined ? self.weekWrapper.offsetWidth : 0) + 'px';
-
-          self.calendarContainer.style.removeProperty('visibility');
-          self.calendarContainer.style.removeProperty('display');
+        if (!self.calendarContainer || !self.daysContainer) return;
+        self.calendarContainer.addClass('kb-calendar-measuring');
+        try {
+          const width = (self.days.offsetWidth + 1) * config.showMonths;
+          const weekWidth = self.weekWrapper?.offsetWidth ?? 0;
+          self.daysContainer.setCssStyles({ width: width + 'px' });
+          self.calendarContainer.setCssStyles({ width: width + weekWidth + 'px' });
+        } finally {
+          self.calendarContainer.removeClass('kb-calendar-measuring');
         }
       });
     }
@@ -228,7 +209,7 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
         self.secondElement !== undefined ? (parseInt(self.secondElement.value, 10) || 0) % 60 : 0;
 
     if (self.amPM !== undefined) {
-      hours = ampm2military(hours, self.amPM.textContent as string);
+      hours = ampm2military(hours, self.amPM.textContent);
     }
 
     const limitMinHours =
@@ -271,16 +252,16 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
     } else {
       if (limitMaxHours) {
         const maxTime =
-          self.config.maxTime !== undefined ? self.config.maxTime : (self.config.maxDate as Date);
+          self.config.maxTime !== undefined ? self.config.maxTime : (self.config.maxDate);
         hours = Math.min(hours, maxTime.getHours());
         if (hours === maxTime.getHours()) minutes = Math.min(minutes, maxTime.getMinutes());
 
         if (minutes === maxTime.getMinutes()) seconds = Math.min(seconds, maxTime.getSeconds());
       }
 
-      if (limitMinHours) {
+      if (limitMinHours && (self.config.minTime || self.config.minDate)) {
         const minTime =
-          self.config.minTime !== undefined ? self.config.minTime : self.config.minDate!;
+          self.config.minTime !== undefined ? self.config.minTime : self.config.minDate;
 
         hours = Math.max(hours, minTime.getHours());
         if (hours === minTime.getHours() && minutes < minTime.getMinutes())
@@ -353,7 +334,7 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
   function bind<E extends Element | Window | Document>(
     element: E | E[],
     event: string | string[],
-    handler: (e?: any) => void,
+    handler: (e?: Event) => void,
     options?: { capture?: boolean; once?: boolean; passive?: boolean }
   ): void {
     if (Array.isArray(event)) return event.forEach((ev) => bind(element, ev, handler, options));
@@ -378,7 +359,7 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
       ['open', 'close', 'toggle', 'clear'].forEach((evt) => {
         Array.prototype.forEach.call(
           self.element.querySelectorAll(`[data-${evt}]`),
-          (el: HTMLElement) => bind(el, 'click', self[evt as 'open' | 'close' | 'toggle' | 'clear'])
+          (el: HTMLElement) => bind(el, 'click', () => { self[evt as 'open' | 'close' | 'toggle' | 'clear'](); })
         );
       });
     }
@@ -391,7 +372,7 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
     const debouncedResize = debounce(onResize, 50, win);
     self._debouncedChange = debounce(triggerChange, DEBOUNCED_CHANGE_MS, win);
 
-    if (self.daysContainer && !/iPhone|iPad|iPod/i.test(navigator.userAgent))
+    if (self.daysContainer && !Platform.isIosApp)
       bind(self.daysContainer, 'mouseover', (e: MouseEvent) => {
         if (self.config.mode === 'range') onMouseOver(getEventTarget(e) as DayElement);
       });
@@ -436,7 +417,7 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
 
       if (self.amPM !== undefined) {
         bind(self.amPM, 'click', (e) => {
-          updateTime(e);
+          updateTime(e as MouseEvent | KeyboardEvent | FocusEvent | IncrementEvent);
         });
       }
     }
@@ -470,10 +451,8 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
         self.currentYear = jumpTo.getFullYear();
         self.currentMonth = jumpTo.getMonth();
       }
-    } catch (e: any) {
-      /* istanbul ignore next */
-      e.message = 'Invalid date supplied: ' + jumpTo;
-      self.config.errorHandler(e);
+    } catch {
+      self.config.errorHandler(new Error('Invalid date supplied: ' + String(jumpTo)));
     }
 
     if (triggerChange && self.currentYear !== oldYear) {
@@ -655,10 +634,10 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
       className !== 'prevMonthDay' &&
       i % 7 === 6
     ) {
-      self.weekNumbers.insertAdjacentHTML(
-        'beforeend',
-        "<span class='flatpickr-day'>" + self.config.getWeek(date) + '</span>'
-      );
+      self.weekNumbers.createSpan({
+        cls: 'flatpickr-day',
+        text: String(self.config.getWeek(date)),
+      });
     }
 
     triggerEvent('onDayCreate', dayElement);
@@ -676,7 +655,7 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
     const endMonth = delta > 0 ? self.config.showMonths : -1;
 
     for (let m = startMonth; m != endMonth; m += delta) {
-      const month = (self.daysContainer as HTMLDivElement).children[m];
+      const month = (self.daysContainer).children[m];
       const startIndex = delta > 0 ? 0 : month.children.length - 1;
       const endIndex = delta > 0 ? month.children.length : -1;
 
@@ -695,7 +674,7 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
     const loopDelta = delta > 0 ? 1 : -1;
 
     for (let m = givenMonth - self.currentMonth; m != endMonth; m += loopDelta) {
-      const month = (self.daysContainer as HTMLDivElement).children[m];
+      const month = (self.daysContainer).children[m];
       const startIndex =
         givenMonth - self.currentMonth === m
           ? current.$i + delta
@@ -853,7 +832,7 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
 
     self.monthsDropdownContainer.tabIndex = -1;
 
-    self.monthsDropdownContainer.innerHTML = '';
+    self.monthsDropdownContainer.empty();
 
     for (let i = 0; i < 12; i++) {
       if (!shouldBuildMonth(i)) continue;
@@ -911,7 +890,7 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
       tabindex: '-1',
     });
 
-    const yearElement = yearInput.getElementsByTagName('input')[0] as HTMLInputElement;
+    const yearElement = yearInput.getElementsByTagName('input')[0];
     yearElement.setAttribute('aria-label', self.l10n.yearAriaLabel);
 
     if (self.config.minDate) {
@@ -973,10 +952,10 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
       'span',
       'flatpickr-prev-month'
     );
-    self.prevMonthNav.innerHTML = self.config.prevArrow;
+    self.prevMonthNav.replaceChildren(sanitizeHTMLToDom(self.config.prevArrow));
 
     self.nextMonthNav = createElement(win.document, 'span', 'flatpickr-next-month');
-    self.nextMonthNav.innerHTML = self.config.nextArrow;
+    self.nextMonthNav.replaceChildren(sanitizeHTMLToDom(self.config.nextArrow));
 
     buildMonths();
 
@@ -1020,13 +999,13 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
     const hourInput = createNumberInput(win.document, 'flatpickr-hour', {
       'aria-label': self.l10n.hourAriaLabel,
     });
-    self.hourElement = hourInput.getElementsByTagName('input')[0] as HTMLInputElement;
+    self.hourElement = hourInput.getElementsByTagName('input')[0];
 
     const minuteInput = createNumberInput(win.document, 'flatpickr-minute', {
       'aria-label': self.l10n.minuteAriaLabel,
     });
 
-    self.minuteElement = minuteInput.getElementsByTagName('input')[0] as HTMLInputElement;
+    self.minuteElement = minuteInput.getElementsByTagName('input')[0];
 
     self.hourElement.tabIndex = self.minuteElement.tabIndex = -1;
 
@@ -1063,13 +1042,13 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
       self.timeContainer.classList.add('hasSeconds');
 
       const secondInput = createNumberInput(win.document, 'flatpickr-second');
-      self.secondElement = secondInput.getElementsByTagName('input')[0] as HTMLInputElement;
+      self.secondElement = secondInput.getElementsByTagName('input')[0];
 
       self.secondElement.value = pad(
         self.latestSelectedDateObj ? self.latestSelectedDateObj.getSeconds() : defaults.seconds
       );
 
-      self.secondElement.setAttribute('step', self.minuteElement.getAttribute('step') as string);
+      self.secondElement.setAttribute('step', self.minuteElement.getAttribute('step'));
       self.secondElement.setAttribute('min', '0');
       self.secondElement.setAttribute('max', '59');
       self.secondElement.setAttribute('maxlength', '2');
@@ -1142,11 +1121,9 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
     }
 
     for (let i = self.config.showMonths; i--; ) {
-      self.weekdayContainer.children[i].innerHTML = `
-      <span class='flatpickr-weekday'>
-        ${weekdays.join("</span><span class='flatpickr-weekday'>")}
-      </span>
-      `;
+      self.weekdayContainer.children[i].replaceChildren(
+        ...weekdays.map((day) => createElement(win.document, 'span', 'flatpickr-weekday', day))
+      );
     }
   }
 
@@ -1263,7 +1240,7 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
     }
 
     if (self.input) {
-      self.input.type = (self.input as any)._type;
+      self.input.type = self.input._type;
       self.input.classList.remove('flatpickr-input');
       self.input.removeAttribute('readonly');
     }
@@ -1302,7 +1279,7 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
       ] as (keyof Instance)[]
     ).forEach((k) => {
       try {
-        delete self[k as keyof Instance];
+        delete self[k];
       } catch (_) {
         //
       }
@@ -1321,11 +1298,8 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
         eventTarget === self.input ||
         eventTarget === self.altInput ||
         self.element.contains(eventTarget as HTMLElement) ||
-        // web components
-        // e.path is not present in all browsers. circumventing typechecks
-        ((e as any).path &&
-          (e as any).path.indexOf &&
-          (~(e as any).path.indexOf(self.input) || ~(e as any).path.indexOf(self.altInput)));
+        e.composedPath().includes(self.input) ||
+        e.composedPath().includes(self.altInput);
 
       const lostFocus =
         !isInput && !isCalendarElement && !isCalendarElem(e.relatedTarget as HTMLElement);
@@ -1495,7 +1469,7 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
     const allowKeydown = self.isOpen && (!allowInput || !isInput);
     const allowInlineKeydown = self.config.inline && isInput && !allowInput;
 
-    if (e.keyCode === 13 && isInput) {
+    if (e.key === 'Enter' && isInput) {
       if (allowInput) {
         self.setDate(
           self._input.value,
@@ -1511,8 +1485,8 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
       const isTimeObj =
         !!self.timeContainer && self.timeContainer.contains(eventTarget as HTMLElement);
 
-      switch (e.keyCode) {
-        case 13:
+      switch (e.key) {
+        case 'Enter':
           if (isTimeObj) {
             e.preventDefault();
             updateTime();
@@ -1521,21 +1495,21 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
 
           break;
 
-        case 27: // escape
+        case 'Escape': // escape
           e.preventDefault();
           focusAndClose();
           break;
 
-        case 8:
-        case 46:
+        case 'Backspace':
+        case 'Delete':
           if (isInput && !self.config.allowInput) {
             e.preventDefault();
             self.clear();
           }
           break;
 
-        case 37:
-        case 39:
+        case 'ArrowLeft':
+        case 'ArrowRight':
           if (!isTimeObj && !isInput) {
             e.preventDefault();
 
@@ -1544,7 +1518,7 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
               self.daysContainer !== undefined &&
               (allowInput === false || (activeElement && isInView(activeElement)))
             ) {
-              const delta = e.keyCode === 39 ? 1 : -1;
+              const delta = e.key === 'ArrowRight' ? 1 : -1;
 
               if (!e.ctrlKey) focusOnDay(undefined, delta);
               else {
@@ -1557,10 +1531,10 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
 
           break;
 
-        case 38:
-        case 40: {
+        case 'ArrowUp':
+        case 'ArrowDown': {
           e.preventDefault();
-          const delta = e.keyCode === 40 ? 1 : -1;
+          const delta = e.key === 'ArrowDown' ? 1 : -1;
           if (
             (self.daysContainer && (eventTarget as DayElement).$i !== undefined) ||
             eventTarget === self.input ||
@@ -1581,7 +1555,7 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
 
           break;
         }
-        case 9:
+        case 'Tab':
           if (isTimeObj) {
             const elems = (
               [self.hourElement, self.minuteElement, self.secondElement, self.amPM] as Node[]
@@ -1649,7 +1623,7 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
     const hoverDate = elem
         ? elem.dateObj.getTime()
         : (self.days.firstElementChild as DayElement).dateObj.getTime(),
-      initialDate = (self.parseDate(self.selectedDates[0], undefined, true) as Date).getTime(),
+      initialDate = (self.parseDate(self.selectedDates[0], undefined, true)).getTime(),
       rangeStartDate = Math.min(hoverDate, self.selectedDates[0].getTime()),
       rangeEndDate = Math.max(hoverDate, self.selectedDates[0].getTime());
 
@@ -1667,9 +1641,10 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
       }
     }
 
+    if (!self.rContainer) return;
     const hoverableCells = Array.from(
-      self.rContainer!.querySelectorAll(`*:nth-child(-n+${self.config.showMonths}) > .${cellClass}`)
-    ) as DayElement[];
+      self.rContainer.querySelectorAll<DayElement>(`*:nth-child(-n+${self.config.showMonths}) > .${cellClass}`)
+    );
 
     hoverableCells.forEach((dayElem) => {
       const date = dayElem.dateObj;
@@ -1750,28 +1725,28 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
       if (
         self.config.allowInput === false &&
         (e === undefined ||
-          !(self.timeContainer as HTMLDivElement).contains(e.relatedTarget as Node))
+          !(self.timeContainer).contains(e.relatedTarget as Node))
       ) {
-        win.setTimeout(() => (self.hourElement as HTMLInputElement).select(), 50);
+        win.setTimeout(() => (self.hourElement).select(), 50);
       }
     }
   }
 
   function minMaxDateSetter(type: 'min' | 'max') {
     return (date: DateOption) => {
-      const dateObj = (self.config[`_${type}Date` as '_minDate' | '_maxDate'] = self.parseDate(
+      const dateObj = (self.config[`_${type}Date`] = self.parseDate(
         date,
         self.config.dateFormat
       ));
 
       const inverseDateObj =
-        self.config[`_${type === 'min' ? 'max' : 'min'}Date` as '_minDate' | '_maxDate'];
+        self.config[`_${type === 'min' ? 'max' : 'min'}Date`];
 
       if (dateObj !== undefined) {
         self[type === 'min' ? 'minDateHasTime' : 'maxDateHasTime'] =
-          (dateObj as Date).getHours() > 0 ||
-          (dateObj as Date).getMinutes() > 0 ||
-          (dateObj as Date).getSeconds() > 0;
+          (dateObj).getHours() > 0 ||
+          (dateObj).getMinutes() > 0 ||
+          (dateObj).getSeconds() > 0;
       }
 
       if (self.selectedDates) {
@@ -1825,14 +1800,14 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
     Object.defineProperty(self.config, 'enable', {
       get: () => self.config._enable,
       set: (dates) => {
-        self.config._enable = parseDateRules(dates);
+        self.config._enable = parseDateRules(dates as DateLimit[]);
       },
     });
 
     Object.defineProperty(self.config, 'disable', {
       get: () => self.config._disable,
       set: (dates) => {
-        self.config._disable = parseDateRules(dates);
+        self.config._disable = parseDateRules(dates as DateLimit[]);
       },
     });
 
@@ -1864,7 +1839,7 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
       set: minMaxDateSetter('max'),
     });
 
-    const minMaxTimeSetter = (type: string) => (val: any) => {
+    const minMaxTimeSetter = (type: 'min' | 'max') => (val: DateOption) => {
       self.config[type === 'min' ? '_minTime' : '_maxTime'] = self.parseDate(val, 'H:i:S');
     };
 
@@ -1885,10 +1860,10 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
 
     Object.assign(self.config, formats, userConfig);
 
-    for (let i = 0; i < boolOpts.length; i++)
-      // https://github.com/microsoft/TypeScript/issues/31663
-      (self.config as any)[boolOpts[i]] =
-        self.config[boolOpts[i]] === true || self.config[boolOpts[i]] === 'true';
+    for (const key of boolOpts) {
+      const value: unknown = self.config[key];
+      Object.assign(self.config, { [key]: value === true || value === 'true' });
+    }
 
     HOOKS.filter((hook) => self.config[hook] !== undefined).forEach((hook) => {
       self.config[hook] = arrayify(self.config[hook] || []).map(bindToInstance);
@@ -1901,17 +1876,17 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
       !self.config.disable.length &&
       !self.config.enable &&
       !self.config.weekNumbers &&
-      /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+      Platform.isMobile;
 
     for (let i = 0; i < self.config.plugins.length; i++) {
-      const pluginConf = self.config.plugins[i](self) || ({} as Options);
+      const pluginConf: Options = self.config.plugins[i](self) || {};
       for (const key in pluginConf) {
         if (HOOKS.indexOf(key as HookKey) > -1) {
-          (self.config as any)[key] = arrayify(pluginConf[key as HookKey] as Hook)
+          self.config[key as HookKey] = arrayify(pluginConf[key as HookKey])
             .map(bindToInstance)
             .concat(self.config[key as HookKey]);
         } else if (typeof userConfig[key as keyof Options] === 'undefined')
-          (self.config as any)[key] = pluginConf[key as keyof Options] as any;
+          Object.assign(self.config, { [key]: pluginConf[key as keyof Options] });
       }
     }
 
@@ -1924,19 +1899,19 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
 
   function getInputElem() {
     return self.config.wrap
-      ? (element.querySelector('[data-input]') as HTMLInputElement)
+      ? element.querySelector<HTMLInputElement>('[data-input]')
       : (element as HTMLInputElement);
   }
 
   function setupLocale() {
     if (
       typeof self.config.locale !== 'object' &&
-      typeof flatpickr.l10ns[self.config.locale as LocaleKey] === 'undefined'
+      typeof flatpickr.l10ns[self.config.locale] === 'undefined'
     )
       self.config.errorHandler(new Error(`flatpickr: invalid locale ${self.config.locale}`));
 
     self.l10n = {
-      ...(flatpickr.l10ns.default as Locale),
+      ...(flatpickr.l10ns.default),
       ...(typeof self.config.locale === 'object'
         ? self.config.locale
         : self.config.locale !== 'default'
@@ -1965,7 +1940,7 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
     self.parseDate = createDateParser({ config: self.config, l10n: self.l10n });
   }
 
-  function positionCalendar(customPositionElement?: HTMLElement): any {
+  function positionCalendar(customPositionElement?: HTMLElement): void {
     if (typeof self.config.position === 'function') {
       return void self.config.position(self, customPositionElement);
     }
@@ -1974,11 +1949,7 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
     triggerEvent('onPreCalendarPosition');
     const positionElement = customPositionElement || self._positionElement;
 
-    const calendarHeight = Array.prototype.reduce.call(
-        self.calendarContainer.children,
-        ((acc: number, child: HTMLElement) => acc + child.offsetHeight) as any,
-        0
-      ) as number,
+    const calendarHeight = Array.from(self.calendarContainer.children).reduce((height, child) => height + (child as HTMLElement).offsetHeight, 0),
       calendarWidth = self.calendarContainer.offsetWidth,
       configPos = self.config.position.split(' '),
       configPosVertical = configPos[0],
@@ -2021,56 +1992,20 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
     const rightMost = left + calendarWidth > win.document.body.offsetWidth;
     const centerMost = right + calendarWidth > win.document.body.offsetWidth;
 
-    toggleClass(self.calendarContainer, 'rightMost', rightMost);
-
     if (self.config.static) return;
-
-    self.calendarContainer.style.top = `${top}px`;
-
-    if (!rightMost) {
-      self.calendarContainer.style.left = `${left}px`;
-      self.calendarContainer.style.right = 'auto';
-    } else if (!centerMost) {
-      self.calendarContainer.style.left = 'auto';
-      self.calendarContainer.style.right = `${right}px`;
-    } else {
-      const doc = getDocumentStyleSheet() as CSSStyleSheet;
-      // some testing environments don't have css support
-      if (doc === undefined) return;
-      const bodyWidth = win.document.body.offsetWidth;
-      const centerLeft = Math.max(0, bodyWidth / 2 - calendarWidth / 2);
-      const centerBefore = '.flatpickr-calendar.centerMost:before';
-      const centerAfter = '.flatpickr-calendar.centerMost:after';
-      const centerIndex = doc.cssRules.length;
-      const centerStyle = `{left:${inputBounds.left}px;right:auto;}`;
-      toggleClass(self.calendarContainer, 'rightMost', false);
-      toggleClass(self.calendarContainer, 'centerMost', true);
-      doc.insertRule(`${centerBefore},${centerAfter}${centerStyle}`, centerIndex);
-      self.calendarContainer.style.left = `${centerLeft}px`;
-      self.calendarContainer.style.right = 'auto';
+    const centered = rightMost && centerMost;
+    const alignRight = rightMost && !centerMost;
+    toggleClass(self.calendarContainer, 'rightMost', alignRight);
+    toggleClass(self.calendarContainer, 'centerMost', centered);
+    if (centered) {
+      left = Math.max(0, (win.document.body.offsetWidth - calendarWidth) / 2);
+      self.calendarContainer.setCssProps({ '--kb-calendar-arrow': inputBounds.left - left + 'px' });
     }
-  }
-
-  function getDocumentStyleSheet() {
-    let editableSheet: CSSStyleSheet | null = null;
-    for (let i = 0; i < win.document.styleSheets.length; i++) {
-      const sheet = win.document.styleSheets[i] as CSSStyleSheet;
-      if (!sheet.cssRules) continue;
-      try {
-        sheet.cssRules;
-      } catch (err) {
-        continue;
-      }
-      editableSheet = sheet;
-      break;
-    }
-    return editableSheet != null ? editableSheet : createStyleSheet();
-  }
-
-  function createStyleSheet() {
-    const style = win.document.createElement('style');
-    win.document.head.appendChild(style);
-    return style.sheet as CSSStyleSheet;
+    self.calendarContainer.setCssStyles({
+      top: top + 'px',
+      left: alignRight ? 'auto' : left + 'px',
+      right: alignRight ? right + 'px' : 'auto',
+    });
   }
 
   function redraw() {
@@ -2084,15 +2019,7 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
   function focusAndClose() {
     self._input.focus();
 
-    if (
-      win.navigator.userAgent.indexOf('MSIE') !== -1 ||
-      (navigator as any).msMaxTouchPoints !== undefined
-    ) {
-      // hack - bugs in the way IE handles focus keeps the calendar open
-      win.setTimeout(self.close, 0);
-    } else {
-      self.close();
-    }
+    self.close();
   }
 
   function selectDate(e: MouseEvent | KeyboardEvent) {
@@ -2179,7 +2106,7 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
     triggerChange();
   }
 
-  const CALLBACKS: { [k in keyof Options]: Function[] } = {
+  const CALLBACKS: { [k in keyof Options]: Array<() => void> } = {
     locale: [setupLocale, updateWeekdays],
     showMonths: [buildMonths, setCalendarWidth, buildWeekdays],
     minDate: [jumpToDate],
@@ -2198,19 +2125,19 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
     ],
   };
 
-  function set<K extends keyof Options>(option: K | { [k in K]?: Options[k] }, value?: any) {
+  function set<K extends keyof Options>(option: K | { [k in K]?: Options[k] }, value?: Options[K]) {
     if (option !== null && typeof option === 'object') {
       Object.assign(self.config, option);
       for (const key in option) {
-        if (CALLBACKS[key] !== undefined) (CALLBACKS[key] as Function[]).forEach((x) => x());
+        if (CALLBACKS[key] !== undefined) (CALLBACKS[key] as Array<() => void>).forEach((x) => x());
       }
     } else {
-      self.config[option as K] = value;
+      Object.assign(self.config, { [option as K]: value });
 
       if (CALLBACKS[option as K] !== undefined)
-        (CALLBACKS[option as K] as Function[]).forEach((x) => x());
+        (CALLBACKS[option as K] as Array<() => void>).forEach((x) => x());
       else if (HOOKS.indexOf(option as HookKey) > -1)
-        (self.config as any)[option] = arrayify(value);
+        self.config[option as HookKey] = arrayify(value as Hook | Hook[]);
     }
 
     self.redraw();
@@ -2248,11 +2175,9 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
     } else
       self.config.errorHandler(new Error(`Invalid date supplied: ${JSON.stringify(inputDate)}`));
 
-    self.selectedDates = (
-      self.config.allowInvalidPreload
-        ? dates
-        : dates.filter((d) => (d as Date).getDate && isEnabled(d, false))
-    ) as Date[];
+    self.selectedDates = self.config.allowInvalidPreload
+      ? dates
+      : dates.filter((d) => d.getDate && isEnabled(d, false));
 
     if (self.config.mode === 'range') self.selectedDates.sort((a, b) => a.getTime() - b.getTime());
   }
@@ -2286,7 +2211,7 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
       .slice()
       .map((rule) => {
         if (typeof rule === 'string' || typeof rule === 'number' || (rule as Date).getDate) {
-          return self.parseDate(rule as Date | string | number, undefined, true) as Date;
+          return self.parseDate(rule as Date | string | number, undefined, true);
         } else if (
           rule &&
           typeof rule === 'object' &&
@@ -2294,8 +2219,8 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
           (rule as DateRangeLimit).to
         )
           return {
-            from: self.parseDate((rule as DateRangeLimit).from, undefined) as Date,
-            to: self.parseDate((rule as DateRangeLimit).to, undefined) as Date,
+            from: self.parseDate((rule as DateRangeLimit).from, undefined),
+            to: self.parseDate((rule as DateRangeLimit).to, undefined),
           };
 
         return rule;
@@ -2361,8 +2286,8 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
     }
 
     // hack: store previous type to restore it after destroy()
-    (self.input as any)._type = (self.input as any).type;
-    (self.input as any).type = 'text';
+    self.input._type = self.input.type;
+    self.input.type = 'text';
 
     self.input.classList.add('flatpickr-input');
     self._input = self.input;
@@ -2436,7 +2361,9 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
     try {
       if (self.input.parentNode)
         self.input.parentNode.insertBefore(self.mobileInput, self.input.nextSibling);
-    } catch {}
+    } catch {
+      // A detached input may lose its insertion point during teardown.
+    }
 
     bind(self.mobileInput, 'change', (e: KeyboardEvent) => {
       self.setDate((getEventTarget(e) as HTMLInputElement).value, false, self.mobileFormatStr);
@@ -2450,7 +2377,7 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
     self.open(e);
   }
 
-  function triggerEvent(event: HookKey, data?: any) {
+  function triggerEvent(event: HookKey, data?: unknown) {
     // If the instance has been destroyed already, all hooks have been removed
     if (self.config === undefined) return;
 
@@ -2470,15 +2397,13 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
   }
 
   function createEvent(name: string): Event {
-    const e = win.document.createEvent('Event');
-    e.initEvent(name, true, true);
-    return e;
+    return new Event(name, { bubbles: true, cancelable: true });
   }
 
   function isDateSelected(date: Date) {
     for (let i = 0; i < self.selectedDates.length; i++) {
       const selectedDate = self.selectedDates[i];
-      if ((selectedDate as Date).getDate && compareDates(selectedDate, date) === 0) return '' + i;
+      if ((selectedDate).getDate && compareDates(selectedDate, date) === 0) return '' + i;
     }
 
     return false;
@@ -2582,13 +2507,13 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
       self.amPM.textContent = self.l10n.amPM[int(self.amPM.textContent === self.l10n.amPM[0])];
     }
 
-    const min = parseFloat(input.getAttribute('min') as string),
-      max = parseFloat(input.getAttribute('max') as string),
-      step = parseFloat(input.getAttribute('step') as string),
+    const min = parseFloat(input.getAttribute('min')),
+      max = parseFloat(input.getAttribute('max')),
+      step = parseFloat(input.getAttribute('step')),
       curValue = parseInt(input.value, 10),
       delta =
         (e as IncrementEvent).delta ||
-        (isKeyDown ? ((e as KeyboardEvent).which === 38 ? 1 : -1) : 0);
+        (isKeyDown ? ((e as KeyboardEvent).key === 'ArrowUp' ? 1 : -1) : 0);
 
     let newValue = curValue + step * delta;
 
@@ -2625,9 +2550,7 @@ function FlatpickrInstance(element: HTMLElement, instanceConfig?: Options): Inst
 /* istanbul ignore next */
 function _flatpickr(nodeList: ArrayLike<Node>, config?: Options): Instance | Instance[] {
   // static list
-  const nodes = Array.prototype.slice
-    .call(nodeList)
-    .filter((x: any) => x.onClickEvent) as HTMLElement[];
+  const nodes = Array.from(nodeList).filter((node): node is HTMLElement => 'onClickEvent' in node && !!node.onClickEvent);
 
   const instances: Instance[] = [];
   for (let i = 0; i < nodes.length; i++) {
@@ -2659,7 +2582,7 @@ if (
   // browser env
   (HTMLCollection.prototype as FPHTMLCollection).flatpickr = (
     NodeList.prototype as FPNodeList
-  ).flatpickr = function (config?: Options) {
+  ).flatpickr = function (this: ArrayLike<Node>, config?: Options) {
     return _flatpickr(this, config);
   };
 
@@ -2700,12 +2623,12 @@ flatpickr.compareDates = compareDates;
 
 /* istanbul ignore next */
 if (typeof jQuery !== 'undefined' && typeof jQuery.fn !== 'undefined') {
-  (jQuery.fn as any).flatpickr = function (config: Options) {
+  (jQuery.fn as { flatpickr?: (this: ArrayLike<Node>, config: Options) => Instance | Instance[] }).flatpickr = function (this: ArrayLike<Node>, config: Options) {
     return _flatpickr(this, config);
   };
 }
 
-(Date.prototype as FPDate).fp_incr = function (days: number | string) {
+(Date.prototype as FPDate).fp_incr = function (this: Date, days: number | string) {
   return new Date(
     this.getFullYear(),
     this.getMonth(),
@@ -2714,7 +2637,7 @@ if (typeof jQuery !== 'undefined' && typeof jQuery.fn !== 'undefined') {
 };
 
 if (typeof window !== 'undefined') {
-  (window as any).flatpickr = flatpickr;
+  Object.assign(window, { flatpickr });
 }
 
 export default flatpickr;

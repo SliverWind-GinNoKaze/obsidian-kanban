@@ -9,7 +9,7 @@ export function getEntityFromPath(root: Nestable, path: Path): Nestable {
   const step = path.length ? path[0] : null;
 
   if (step !== null && root.children && root.children[step]) {
-    return getEntityFromPath(root.children[step], path.slice(1));
+    return getEntityFromPath(root.children[step] as Nestable, path.slice(1));
   }
 
   return root;
@@ -44,7 +44,7 @@ export function buildUpdateParentMutation(path: Path, mutation: Spec<Nestable>) 
 }
 
 export function buildRemoveMutation(path: Path, replacement?: Nestable) {
-  const val: Spec<any, any> = replacement ? [path.last(), 1, replacement] : [path.last(), 1];
+  const val: [number, number] | [number, number, Nestable] = replacement ? [path.last(), 1, replacement] : [path.last(), 1];
   return buildUpdateParentMutation(path, {
     children: {
       $splice: [val],

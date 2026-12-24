@@ -7,39 +7,39 @@ import { frontmatterKey } from './parsers/common';
 export function getKanbanFormat(value: unknown): KanbanFormat | undefined {
   // Properties 列表字段可以将单个值保存成数组。
   // A Properties list field can store its single value as an array.
-  const format = Array.isArray(value) && value.length === 1 ? value[0] : value;
+  const format: unknown = Array.isArray(value) && value.length === 1 ? value[0] : value;
   if (format === 'basic') return 'board';
   if (format === 'board' || format === 'table' || format === 'list') return format;
   return undefined;
 }
 
 export function gotoNextDailyNote(app: App, file: TFile) {
-  const date = getDateFromFile(file as any, 'day');
+  const date = getDateFromFile(file, 'day');
 
   if (!date || !date.isValid()) {
     return;
   }
 
-  const dailyNotePlugin = (app as any).internalPlugins.plugins['daily-notes'].instance;
+  const dailyNotePlugin = (app as unknown as { internalPlugins?: { plugins?: { 'daily-notes'?: { instance?: { gotoNextExisting: (d: moment.Moment) => void } } } } }).internalPlugins?.plugins?.['daily-notes']?.instance;
 
-  dailyNotePlugin.gotoNextExisting(date);
+  dailyNotePlugin?.gotoNextExisting(date);
 }
 
 export function gotoPrevDailyNote(app: App, file: TFile) {
-  const date = getDateFromFile(file as any, 'day');
+  const date = getDateFromFile(file, 'day');
 
   if (!date || !date.isValid()) {
     return;
   }
 
-  const dailyNotePlugin = (app as any).internalPlugins.plugins['daily-notes'].instance;
+  const dailyNotePlugin = (app as unknown as { internalPlugins?: { plugins?: { 'daily-notes'?: { instance?: { gotoPreviousExisting: (d: moment.Moment) => void } } } } }).internalPlugins?.plugins?.['daily-notes']?.instance;
 
-  dailyNotePlugin.gotoPreviousExisting(date);
+  dailyNotePlugin?.gotoPreviousExisting(date);
 }
 
 export function buildLinkToDailyNote(app: App, dateStr: string) {
   const dailyNoteSettings = getDailyNoteSettings();
-  const shouldUseMarkdownLinks = !!(app.vault as any).getConfig('useMarkdownLinks');
+  const shouldUseMarkdownLinks = !!(app.vault as unknown as { getConfig?: (k: string) => unknown }).getConfig?.('useMarkdownLinks');
 
   if (shouldUseMarkdownLinks) {
     return `[${dateStr}](${

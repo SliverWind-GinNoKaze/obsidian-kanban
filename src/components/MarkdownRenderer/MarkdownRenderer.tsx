@@ -1,7 +1,6 @@
-/* eslint-disable @typescript-eslint/ban-ts-comment */
 import classcat from 'classcat';
 import Mark from 'mark.js';
-import moment from 'moment';
+import { moment } from 'obsidian';
 import { Component, MarkdownRenderer as ObsidianRenderer, getLinkpath, setIcon } from 'obsidian';
 import { CSSProperties, memo, useEffect, useRef } from 'preact/compat';
 import { useContext } from 'preact/hooks';
@@ -171,7 +170,6 @@ export class BasicMarkdownRenderer extends Component {
     this.mark.unmark();
   }
 
-  // eslint-disable-next-line react/require-render-return
   async render() {
     this.containerEl.empty();
     const manager = this.view.plugin.getStateManager(this.view.file);
@@ -216,7 +214,7 @@ export class BasicMarkdownRenderer extends Component {
       }
     }
     this.renderCapability.resolve();
-    if (!(this.view as any)?._loaded || !(this as any)._loaded) return;
+    if (!(this.view as unknown as { _loaded?: boolean })?._loaded || !(this as unknown as { _loaded?: boolean })._loaded) return;
 
     const { containerEl } = this;
 
@@ -228,11 +226,9 @@ export class BasicMarkdownRenderer extends Component {
     const { lastRefHeight, lastRefWidth, containerEl } = this;
     this.wrapperEl = el;
     if (lastRefHeight > 0) {
-      el.style.width = `${lastRefWidth}px`;
-      el.style.height = `${lastRefHeight}px`;
+      el.setCssStyles({ width: `${lastRefWidth}px`, height: `${lastRefHeight}px` });
       el.win.setTimeout(() => {
-        el.style.width = '';
-        el.style.height = '';
+        el.setCssStyles({ width: '', height: '' });
       }, 50);
     }
     if (containerEl.parentElement !== el) {
@@ -246,20 +242,20 @@ export class BasicMarkdownRenderer extends Component {
     const { wrapperEl, containerEl } = this;
     if (!wrapperEl) return;
     wrapperEl.append(containerEl);
-    if (wrapperEl.style.minHeight) wrapperEl.style.minHeight = '';
+    wrapperEl.setCssStyles({ minHeight: '' });
     this.isVisible = true;
   }
 
   hide() {
     const { containerEl, wrapperEl } = this;
     if (!wrapperEl) return;
-    wrapperEl.style.minHeight = this.lastRefHeight + 'px';
+    wrapperEl.setCssStyles({ minHeight: this.lastRefHeight + 'px' });
     containerEl.detach();
     this.isVisible = false;
   }
 
   set(markdown: string) {
-    if ((this as any)._loaded) {
+    if ((this as unknown as { _loaded?: boolean })._loaded) {
       this.markdown = markdown;
       this.renderCapability = new PromiseCapability<void>();
       this.unload();
@@ -396,7 +392,7 @@ export const MarkdownRenderer = memo(function MarkdownPreviewRenderer({
     preview.renderCapability.resolve();
 
     preview.set(markdownString);
-    preview.renderCapability.promise.then(() => {
+    void preview.renderCapability.promise.then(() => {
       colorizeTags(elRef.current, getTagColor);
       colorizeDates(elRef.current, getDateColor);
     });

@@ -1,8 +1,9 @@
+import type { CompileContext } from 'mdast-util-from-markdown';
 import { factorySpace } from 'micromark-factory-space';
 import { markdownLineEndingOrSpace, markdownSpace } from 'micromark-util-character';
 import { codes } from 'micromark-util-symbol/codes.js';
 import { types } from 'micromark-util-symbol/types.js';
-import { Effects, Extension, State, Token } from 'micromark-util-types';
+import { Effects, Extension, State, Token, TokenizeContext } from 'micromark-util-types';
 
 const tasklistCheck = { tokenize: tokenizeTasklistCheck };
 
@@ -10,42 +11,42 @@ export const gfmTaskListItem: Extension = {
   text: { [codes.leftSquareBracket]: tasklistCheck },
 };
 
-function tokenizeTasklistCheck(effects: Effects, ok: State, nok: State) {
-  const self = this;
+function tokenizeTasklistCheck(this: TokenizeContext, effects: Effects, ok: State, nok: State) {
 
+  const { previous, _gfmTasklistFirstContentOfListItem: first } = this;
   return open;
 
   function open(code: number) {
     if (
       // Exit if there’s stuff before.
-      self.previous !== codes.eof ||
+      previous !== codes.eof ||
       // Exit if not in the first content that is the first child of a list
       // item.
-      !self._gfmTasklistFirstContentOfListItem
+      !first
     ) {
       return nok(code);
     }
 
-    effects.enter('taskListCheck' as any);
-    effects.enter('taskListCheckMarker' as any);
+    effects.enter('taskListCheck');
+    effects.enter('taskListCheckMarker');
     effects.consume(code);
-    effects.exit('taskListCheckMarker' as any);
+    effects.exit('taskListCheckMarker');
     return inside;
   }
 
   /** @type {State} */
   function inside(code: number) {
     if (markdownSpace(code)) {
-      effects.enter('taskListCheckValueUnchecked' as any);
+      effects.enter('taskListCheckValueUnchecked');
       effects.consume(code);
-      effects.exit('taskListCheckValueUnchecked' as any);
+      effects.exit('taskListCheckValueUnchecked');
       return close;
     }
 
     if (code !== codes.rightSquareBracket) {
-      effects.enter('taskListCheckValueChecked' as any);
+      effects.enter('taskListCheckValueChecked');
       effects.consume(code);
-      effects.exit('taskListCheckValueChecked' as any);
+      effects.exit('taskListCheckValueChecked');
       return close;
     }
 
@@ -55,10 +56,10 @@ function tokenizeTasklistCheck(effects: Effects, ok: State, nok: State) {
   /** @type {State} */
   function close(code: number) {
     if (code === codes.rightSquareBracket) {
-      effects.enter('taskListCheckMarker' as any);
+      effects.enter('taskListCheckMarker');
       effects.consume(code);
-      effects.exit('taskListCheckMarker' as any);
-      effects.exit('taskListCheck' as any);
+      effects.exit('taskListCheckMarker');
+      effects.exit('taskListCheck');
       return effects.check({ tokenize: spaceThenNonSpace }, ok, nok);
     }
 
@@ -67,14 +68,14 @@ function tokenizeTasklistCheck(effects: Effects, ok: State, nok: State) {
 }
 
 /** @type {Tokenizer} */
-function spaceThenNonSpace(effects: Effects, ok: State, nok: State) {
-  const self = this;
+function spaceThenNonSpace(this: TokenizeContext, effects: Effects, ok: State, nok: State) {
 
+  const { events } = this;
   return factorySpace(effects, after, types.whitespace);
 
   /** @type {State} */
   function after(code: number) {
-    const tail = self.events[self.events.length - 1];
+    const tail = events[events.length - 1];
 
     return tail &&
       tail[1].type === types.whitespace &&
@@ -95,26 +96,29 @@ export const gfmTaskListItemFromMarkdown = {
 };
 
 /** @type {FromMarkdownHandle} */
-function exitCheck(token: Token) {
+function exitCheck(this: CompileContext, token: Token) {
   const node = /** @type {ListItem} */ this.stack[this.stack.length - 2];
   // We’re always in a paragraph, in a list item.
-  node.checked = token.type === ('taskListCheckValueChecked' as any);
+  if (node.type !== 'listItem') return;
+  node.checked = token.type === ('taskListCheckValueChecked');
   node.checkChar = this.sliceSerialize(token);
 }
 
 /** @type {FromMarkdownHandle} */
-function exitParagraphWithTaskListItem(token: Token) {
+function exitParagraphWithTaskListItem(this: CompileContext, token: Token) {
   const parent = /** @type {Parent} */ this.stack[this.stack.length - 2];
   const node = /** @type {Paragraph} */ this.stack[this.stack.length - 1];
+  if (parent.type !== 'listItem' || node.type !== 'paragraph') {
+    this.exit(token);
+    return;
+  }
   const siblings = parent.children;
   const head = node.children[0];
   let index = -1;
   /** @type {Paragraph|undefined} */
-  let firstParaghraph;
+  let firstParaghraph: typeof node;
 
   if (
-    parent &&
-    parent.type === 'listItem' &&
     typeof parent.checked === 'boolean' &&
     head &&
     head.type === 'text'

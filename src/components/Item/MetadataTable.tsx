@@ -80,10 +80,10 @@ interface MetadataValueProps {
   searchQuery?: string;
 }
 
-export function getDateFromObj(v: any, stateManager: StateManager) {
+export function getDateFromObj(v: unknown, stateManager: StateManager) {
   let m: moment.Moment;
 
-  if (v.ts) {
+  if (v && typeof v === 'object' && 'ts' in v && typeof v.ts === 'number') {
     m = moment(v.ts);
   } else if (moment.isMoment(v)) {
     m = v;
@@ -102,19 +102,23 @@ export function getDateFromObj(v: any, stateManager: StateManager) {
   return null;
 }
 
-export function getLinkFromObj(v: any, view: KanbanView) {
-  if (typeof v !== 'object' || !v.path) return null;
+export function getLinkFromObj(v: unknown, view: KanbanView) {
+  if (!v || typeof v !== 'object' || !('path' in v) || typeof v.path !== 'string' || !v.path) return null;
+  const { app } = view;
+  const subpath = 'subpath' in v && typeof v.subpath === 'string' ? v.subpath : undefined;
+  const display = 'display' in v && typeof v.display === 'string' ? v.display : undefined;
+  const embed = 'embed' in v && v.embed;
 
   const file = app.vault.getAbstractFileByPath(v.path);
   if (file && file instanceof TFile) {
-    const link = app.fileManager.generateMarkdownLink(file, view.file.path, v.subpath, v.display);
-    return `${v.embed && link[0] !== '!' ? '!' : ''}${link}`;
+    const link = app.fileManager.generateMarkdownLink(file, view.file.path, subpath, display);
+    return `${embed && link[0] !== '!' ? '!' : ''}${link}`;
   }
 
-  return `${v.embed ? '!' : ''}[[${v.path}${v.display ? `|${v.display}` : ''}]]`;
+  return `${embed ? '!' : ''}[[${v.path}${display ? `|${display}` : ''}]]`;
 }
 
-function getDate(v: any) {
+function getDate(v: unknown) {
   if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v)) {
     const d = moment(v);
     if (d.isValid()) {
@@ -123,13 +127,13 @@ function getDate(v: any) {
   }
   if (moment.isMoment(v)) return v;
   if (v instanceof Date) return moment(v);
-  const dv = getAPI();
-  if (dv?.value.isDate(v)) return moment(v.ts);
+  const dv = getAPI() as { value?: { isDate: (v: unknown) => boolean; toString: (v: unknown) => string } } | undefined;
+  if (v && typeof v === 'object' && dv?.value?.isDate(v) && 'ts' in v && typeof v.ts === 'number') return moment(v.ts);
   return null;
 }
 
-export function anyToString(v: any, stateManager: StateManager): string {
-  if (isPlainObject(v) && v.value) v = v.value;
+export function anyToString(v: unknown, stateManager: StateManager): string {
+  if (isPlainObject(v) && typeof v === 'object' && 'value' in v && v.value) v = v.value;
   const date = getDate(v);
   if (date) return getDateFromObj(date, stateManager);
   if (typeof v === 'string') return v;
@@ -137,10 +141,13 @@ export function anyToString(v: any, stateManager: StateManager): string {
   if (Array.isArray(v)) {
     return v.map((v2) => anyToString(v2, stateManager)).join(' ');
   }
-  if (v.rrule) return v.toText();
-  const dv = getAPI();
-  if (dv) return dv.value.toString(v);
-  return `${v}`;
+  if (v && typeof v === 'object' && 'rrule' in v && 'toText' in v && typeof v.toText === 'function') {
+    const text: unknown = (v.toText as () => unknown)();
+    if (typeof text === 'string') return text;
+  }
+  const dv = getAPI() as { value?: { isDate: (v: unknown) => boolean; toString: (v: unknown) => string } } | undefined;
+  if (dv?.value) return dv.value.toString(v);
+  return typeof v === "string" || typeof v === "number" || typeof v === "boolean" ? String(v) : JSON.stringify(v);
 }
 
 export function pageDataToString(data: PageData, stateManager: StateManager): string {
@@ -151,7 +158,7 @@ export function MetadataValue({ data, dateLabel, searchQuery }: MetadataValuePro
   const { view, stateManager } = useContext(KanbanContext);
   const getDateColor = useGetDateColorFn(stateManager);
 
-  const renderChild = (v: any, sep?: string) => {
+  const renderChild = (v: unknown, sep?: string) => {
     const link = getLinkFromObj(v, view);
     const date = getDate(v);
     const str = anyToString(v, stateManager);
