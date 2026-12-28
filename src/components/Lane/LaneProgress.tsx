@@ -31,8 +31,8 @@ export function LaneProgress({ lane }: { lane: Lane }) {
     }
     const total = groups.reduce((sum, { key }) => sum + counts[key], 0);
     return { counts, total };
-  }, [lane.children, lane.data.skipProgress, stateManager, controller]);
-  if (!enabled || lane.data.skipProgress) return null;
+  }, [lane.children, stateManager, controller]);
+  if (!enabled) return null;
   const summary = `${groups
     .map(({ key, label }) => `${t(label)}: ${counts[key]}`)
     .join(', ')}, ${t('Total')}: ${total}`;

@@ -56,13 +56,13 @@ export function listItemToItemData(stateManager: StateManager, md: string, item:
   const endNode = item.children.last();
 
   const start =
-    startNode.type === 'paragraph'
+    startNode?.type === 'paragraph'
       ? getNodeContentBoundary(startNode).start
-      : startNode.position.start.offset;
+      : startNode?.position.start.offset ?? item.position.end.offset;
   const end =
-    endNode.type === 'paragraph'
+    endNode?.type === 'paragraph' && endNode.position.end.line === item.position.start.line
       ? getNodeContentBoundary(endNode).end
-      : endNode.position.end.offset;
+      : endNode?.position.end.offset ?? start;
   const itemBoundary: ContentBoundary = { start, end };
 
   let itemContent = getStringFromBoundary(md, itemBoundary);
@@ -73,9 +73,16 @@ export function listItemToItemData(stateManager: StateManager, md: string, item:
     itemContent = itemContent.trimEnd().slice(0, -skipProgressMarker.length).trimEnd();
   }
 
-  // Handle empty task
-  if (itemContent === '[' + (item.checked ? item.checkChar : ' ') + ']') {
-    itemContent = '';
+  // Empty tasks and Setext headings can bypass the paragraph task tokenizer.
+  // Never strip a second marker that is part of an already parsed card title.
+  let checkChar = item.checked ? item.checkChar || ' ' : ' ';
+  if (item.checked == null) {
+    const marker = /^\[([^\]\r\n])\](?:[ \t]+|(?=\r?\n|$))/.exec(itemContent);
+    if (marker) {
+      checkChar = marker[1];
+      itemBoundary.start += marker[0].length;
+      itemContent = itemContent.slice(marker[0].length);
+    }
   }
 
   let title = itemContent;
@@ -114,8 +121,8 @@ export function listItemToItemData(stateManager: StateManager, md: string, item:
       fileMetadata: undefined,
       fileMetadataOrder: undefined,
     },
-    checked: item.checked,
-    checkChar: item.checked ? item.checkChar || ' ' : ' ',
+    checked: checkChar !== ' ',
+    checkChar,
     skipProgress,
   };
 
@@ -128,7 +135,10 @@ export function listItemToItemData(stateManager: StateManager, md: string, item:
       const genericNode = node as ValueNode;
 
       if (genericNode.type === 'blockid') {
-        itemData.blockId = genericNode.value;
+        // Only the first line belongs to the card. Nested IDs stay in the Markdown body.
+        if (node.position.start.line === item.position.start.line) {
+          itemData.blockId = genericNode.value;
+        }
         return true;
       }
 
@@ -200,7 +210,10 @@ export function listItemToItemData(stateManager: StateManager, md: string, item:
     }
   );
 
-  itemData.title = preprocessTitle(stateManager, dedentNewLines(executeDeletion(title)));
+  itemData.title = preprocessTitle(
+    stateManager,
+    removeBlockId(dedentNewLines(executeDeletion(title)))
+  );
 
   const firstLineEnd = itemData.title.indexOf('\n');
   const inlineFields = extractInlineFields(stateManager.app, itemData.title, true);
@@ -238,7 +251,7 @@ export function listItemToItemData(stateManager: StateManager, md: string, item:
 
 // 入口偏好跟随列，不依赖标题或位置。 / Keep visibility with the lane across renames and moves.
 const hiddenStatsMarker = '<!-- kanban:hide-stats -->';
-// 标记整列不计入进度与统计。 / Marks a lane excluded from progress and statistics.
+// Older boards also used this card marker directly below a lane heading.
 const skipProgressMarker = '<!-- kanban:skip-progress -->';
 
 function isArchiveLane(child: Content, children: Content[], currentIndex: number) {
@@ -268,13 +281,13 @@ export function astToUnhydratedBoard(
 
       let shouldMarkItemsComplete = false;
       let hideStats = false;
-      let skipProgress = false;
+      let legacySkipLane = false;
       for (let i = index + 1; i < root.children.length; i++) {
         const sibling = root.children[i];
         if (sibling.type !== 'html') break;
         const value = sibling.value.trim();
         if (value === hiddenStatsMarker) hideStats = true;
-        else if (value === skipProgressMarker) skipProgress = true;
+        else if (value === skipProgressMarker) legacySkipLane = true;
         else break;
       }
 
@@ -319,7 +332,6 @@ export function astToUnhydratedBoard(
           data: {
             ...parseLaneTitle(title),
             hideStats,
-            skipProgress,
             shouldMarkItemsComplete,
           },
         });
@@ -328,6 +340,7 @@ export function astToUnhydratedBoard(
           ...LaneTemplate,
           children: (list as List).children.map((listItem) => {
             const data = listItemToItemData(stateManager, md, listItem);
+            if (legacySkipLane) data.skipProgress = true;
             return {
               ...ItemTemplate,
               id: generateInstanceId(),
@@ -338,7 +351,6 @@ export function astToUnhydratedBoard(
           data: {
             ...parseLaneTitle(title),
             hideStats,
-            skipProgress,
             shouldMarkItemsComplete,
           },
         });
@@ -429,10 +441,9 @@ export function reparseBoard(stateManager: StateManager, board: Board) {
 }
 
 function itemToMd(item: Item) {
-  const content = item.data.skipProgress
-    ? `${item.data.titleRaw}\n${skipProgressMarker}`
-    : item.data.titleRaw;
-  return `- [${item.data.checkChar}] ${addBlockId(indentNewLines(content), item)}`;
+  const content = addBlockId(indentNewLines(item.data.titleRaw), item);
+  const marker = item.data.skipProgress ? `\n\t${skipProgressMarker}` : '';
+  return `- [${item.data.checkChar}] ${content}${marker}`;
 }
 
 function laneToMd(lane: Lane) {
@@ -443,7 +454,6 @@ function laneToMd(lane: Lane) {
   lines.push('');
 
   if (lane.data.hideStats) lines.push(hiddenStatsMarker, '');
-  if (lane.data.skipProgress) lines.push(skipProgressMarker, '');
   if (lane.data.shouldMarkItemsComplete) {
     lines.push(completeString);
   }

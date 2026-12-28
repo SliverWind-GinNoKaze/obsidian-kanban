@@ -17,8 +17,10 @@ import { ConfirmAction, useSettingsMenu } from './LaneMenu';
 import { LaneProgress } from './LaneProgress';
 import { LaneSettings } from './LaneSettings';
 import { LaneLimitCounter, LaneTitle } from './LaneTitle';
+import { SkipProgressModal } from './SkipProgressModal';
 
 interface LaneHeaderProps {
+  allSkipped: boolean;
   resetStats: () => void;
   lane: Lane;
   laneIndex: number;
@@ -89,13 +91,14 @@ export const LaneHeader = memo(function LaneHeader({
   bindHandle,
   setIsItemInputVisible,
   isCollapsed,
+  allSkipped,
   resetStats,
   toggleIsCollapsed,
 }: LaneHeaderProps) {
   const [editState, setEditState] = useState<EditState>(EditingState.cancel);
   const lanePath = useNestedEntityPath(laneIndex);
 
-  const { boardModifiers } = useContext(KanbanContext);
+  const { boardModifiers, stateManager } = useContext(KanbanContext);
   const { settingsMenu, confirmAction, setConfirmAction } = useSettingsMenu({
     setEditState,
     path: lanePath,
@@ -123,6 +126,24 @@ export const LaneHeader = memo(function LaneHeader({
     },
     [boardModifiers, lane, lanePath]
   );
+
+  function editProgressExclusions() {
+    new SkipProgressModal(stateManager.app, lane, (changes) => {
+      // Apply only edited flags, even if another view reordered the cards while the modal was open.
+      const lanes = stateManager.state.children;
+      const index = lanes.findIndex((current) => current.id === lane.id);
+      if (index < 0) return;
+      const current = lanes[index];
+      const children = current.children.map((item) => {
+        const skipProgress = changes.get(item.id);
+        if (skipProgress === undefined || skipProgress === !!item.data.skipProgress) return item;
+        return { ...item, data: { ...item.data, skipProgress } };
+      });
+      if (children.every((item, i) => item === current.children[i])) return;
+      if (children.every((item) => item.data.skipProgress)) resetStats();
+      boardModifiers.updateLane([index], { ...current, children });
+    }).open();
+  }
 
   const onDoubleClick = useCallback(
     (e: MouseEvent) => {
@@ -154,7 +175,7 @@ export const LaneHeader = memo(function LaneHeader({
           title={lane.data.title}
         />
 
-        <LaneLimitCounter editState={editState} lane={lane} />
+        {!allSkipped && <LaneLimitCounter editState={editState} lane={lane} />}
 
         <LaneButtons
           editState={editState}
@@ -179,18 +200,13 @@ export const LaneHeader = memo(function LaneHeader({
                 item
                   .setTitle('不计进度')
                   .setIcon('lucide-gauge')
-                  .setChecked(!!lane.data.skipProgress)
-                  .onClick(() => {
-                    if (!lane.data.skipProgress) resetStats();
-                    boardModifiers.updateLane(
-                      lanePath,
-                      update(lane, { data: { skipProgress: { $set: !lane.data.skipProgress } } })
-                    );
-                  })
+                  .setChecked(allSkipped)
+                  .setDisabled(lane.children.length === 0)
+                  .onClick(editProgressExclusions)
               )
           }
         />
-        {!isCollapsed && <LaneProgress lane={lane} />}
+        {!isCollapsed && !allSkipped && <LaneProgress lane={lane} />}
       </div>
 
       <LaneSettings editState={editState} lane={lane} lanePath={lanePath} />

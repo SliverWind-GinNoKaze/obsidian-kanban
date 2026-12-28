@@ -67,6 +67,7 @@ export function maybeCompleteForMove(
     itemStrings.forEach((str, i) => {
       if (i === thisIndex) {
         next = destinationStateManager.getNewItem(str, checkChars[i]);
+        next.data.skipProgress = item.data.skipProgress;
       } else {
         replacement = destinationStateManager.getNewItem(str, checkChars[i]);
       }

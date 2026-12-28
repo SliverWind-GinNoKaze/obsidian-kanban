@@ -39,7 +39,7 @@ export function addBlockId(str: string, item: Item) {
   if (!item.data.blockId) return str;
 
   const lines = str.split(/(?:\r\n|\n)/g);
-  lines[0] += ' ^' + item.data.blockId;
+  lines[0] += (lines[0] ? ' ^' : '^') + item.data.blockId;
 
   return lines.join('\n');
 }
@@ -47,7 +47,7 @@ export function addBlockId(str: string, item: Item) {
 export function removeBlockId(str: string) {
   const lines = str.split(/(?:\r\n|\n)/g);
 
-  lines[0] = lines[0].replace(/\s+\^([a-zA-Z0-9-]+)$/, '');
+  lines[0] = lines[0].replace(/(?:^|\s+)\^([a-zA-Z0-9-]+)$/, '');
 
   return lines.join('\n');
 }

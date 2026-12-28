@@ -46,10 +46,13 @@ export function prepareTaskPreview(markdown: string, tasks = getTaskMarkers(mark
 export function getLaneCompletion(lane: Lane, isComplete: (symbol: string) => boolean) {
   let cardsDone = 0;
   let checkboxesDone = 0;
-  let checkboxesTotal = lane.children.length;
+  let cardsTotal = 0;
+  let checkboxesTotal = 0;
   for (const item of lane.children) {
     // 不计进度的卡片不参与完成度统计。 / Cards marked out of progress do not count toward completion.
     if (item.data.skipProgress) continue;
+    cardsTotal++;
+    checkboxesTotal++;
     if (isComplete(item.data.checkChar)) {
       cardsDone++;
       checkboxesDone++;
@@ -59,5 +62,5 @@ export function getLaneCompletion(lane: Lane, isComplete: (symbol: string) => bo
       if (isComplete(task.symbol)) checkboxesDone++;
     }
   }
-  return { cardsDone, cardsTotal: lane.children.length, checkboxesDone, checkboxesTotal };
+  return { cardsDone, cardsTotal, checkboxesDone, checkboxesTotal };
 }

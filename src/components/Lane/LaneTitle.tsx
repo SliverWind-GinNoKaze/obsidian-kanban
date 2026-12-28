@@ -56,14 +56,14 @@ export function LaneLimitCounter({ lane, editState }: { lane: Lane; editState: E
     [lane.children, stateManager, controller]
   );
   const maxItems = lane.data.maxItems;
-  if (hideCount || isEditing(editState) || lane.data.skipProgress) return null;
+  if (hideCount || isEditing(editState)) return null;
   return (
     <div
       className={classcat([
         c('lane-title-count'),
-        { 'wip-exceeded': maxItems && maxItems < counts.cardsTotal },
+        { 'wip-exceeded': maxItems && maxItems < lane.children.length },
       ])}
-      title={maxItems > 0 ? `${t('List capacity')}: ${counts.cardsTotal}/${maxItems}` : undefined}
+      title={maxItems > 0 ? `${t('List capacity')}: ${lane.children.length}/${maxItems}` : undefined}
     >
       <CompletionPill
         done={counts.cardsDone}

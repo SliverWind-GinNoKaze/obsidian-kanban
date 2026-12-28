@@ -2356,3 +2356,37 @@ body:not(.native-scrollbars) .kanban-plugin__scroll-container::-webkit-scrollbar
   left: var(--kb-calendar-arrow);
   right: auto;
 }
+
+.kanban-plugin__skip-progress {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.kanban-plugin__skip-progress-list {
+  max-height: 50vh;
+  overflow-y: auto;
+  margin-block: var(--size-4-3);
+  border-block: 1px solid var(--background-modifier-border);
+  color: var(--text-normal);
+
+  label {
+    display: flex;
+    align-items: center;
+    gap: var(--size-4-2);
+    padding: var(--size-4-2);
+    min-height: 40px;
+    overflow-wrap: anywhere;
+    &:hover { background: var(--background-modifier-hover); }
+  }
+
+  input { flex-shrink: 0; }
+}
+
+.kanban-plugin__skip-progress-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+
+  button { min-width: 5em; }
+}
